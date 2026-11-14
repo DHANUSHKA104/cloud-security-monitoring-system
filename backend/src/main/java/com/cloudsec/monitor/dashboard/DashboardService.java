@@ -149,11 +149,32 @@ public class DashboardService {
             threatLevel = "LOW";
         }
 
-        // Calculate SLA compliance and MTTR from resolved/closed incidents
+        // Calculate SLA compliance, MTTA, and MTTR from resolved/closed & recent incidents
         Instant cutoff30d = Instant.now().minus(30, ChronoUnit.DAYS);
         List<Incident> closedList = incidentRepository.findResolvedSince(cutoff30d);
         double slaCompliancePct = 100.0;
         double mttrMinutes = 0.0;
+        double mttaMinutes = 0.0;
+
+        List<Incident> recentIncidents = incidentRepository.findByCreatedAtAfter(cutoff30d);
+        long totalAcknowledgementMinutes = 0;
+        long acknowledgedCount = 0;
+
+        if (recentIncidents != null) {
+            for (Incident inc : recentIncidents) {
+                if (inc.getCreatedAt() != null && inc.getAcknowledgedAt() != null) {
+                    long minutes = Duration.between(inc.getCreatedAt(), inc.getAcknowledgedAt()).toMinutes();
+                    if (minutes >= 0) {
+                        totalAcknowledgementMinutes += minutes;
+                        acknowledgedCount++;
+                    }
+                }
+            }
+        }
+
+        if (acknowledgedCount > 0) {
+            mttaMinutes = Math.round(((double) totalAcknowledgementMinutes / acknowledgedCount) * 10.0) / 10.0;
+        }
 
         if (!closedList.isEmpty()) {
             long inSla = closedList.stream()
@@ -194,6 +215,7 @@ public class DashboardService {
                 threatLevel,
                 slaCompliancePct,
                 mttrMinutes,
+                mttaMinutes,
                 atRiskCount,
                 breachedCount
         );

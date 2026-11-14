@@ -8,6 +8,7 @@ public class DashboardSummaryResponse {
     private String threatLevel;
     private double slaCompliancePct;
     private double mttrMinutes;
+    private double mttaMinutes;
     private long atRiskCount;
     private long breachedCount;
 
@@ -29,12 +30,27 @@ public class DashboardSummaryResponse {
             long atRiskCount,
             long breachedCount
     ) {
+        this(openIncidents, p1Open, threatScore, threatLevel, slaCompliancePct, mttrMinutes, 0.0, atRiskCount, breachedCount);
+    }
+
+    public DashboardSummaryResponse(
+            long openIncidents,
+            long p1Open,
+            double threatScore,
+            String threatLevel,
+            double slaCompliancePct,
+            double mttrMinutes,
+            double mttaMinutes,
+            long atRiskCount,
+            long breachedCount
+    ) {
         this.openIncidents = openIncidents;
         this.p1Open = p1Open;
         this.threatScore = threatScore;
         this.threatLevel = threatLevel;
         this.slaCompliancePct = slaCompliancePct;
         this.mttrMinutes = mttrMinutes;
+        this.mttaMinutes = mttaMinutes;
         this.atRiskCount = atRiskCount;
         this.breachedCount = breachedCount;
     }
@@ -85,6 +101,14 @@ public class DashboardSummaryResponse {
 
     public void setMttrMinutes(double mttrMinutes) {
         this.mttrMinutes = mttrMinutes;
+    }
+
+    public double getMttaMinutes() {
+        return mttaMinutes;
+    }
+
+    public void setMttaMinutes(double mttaMinutes) {
+        this.mttaMinutes = mttaMinutes;
     }
 
     public long getAtRiskCount() {
