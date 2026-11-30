@@ -42,13 +42,17 @@ class UserServiceConcurrencyIntegrationTest {
         // If there are other existing admins (e.g. system admin), let's temporarily deactivate others or test down to the boundary.
         // To precisely test the last-admin boundary, let's create a scenario where countActiveAdmins() == 2.
         
-        // Deactivate all admins except admin1 and admin2
+        // Temporarily deactivate other existing admins so countActiveAdmins() == 2,
+        // and remember them to restore afterwards
+        java.util.List<User> deactivatedOthers = new java.util.ArrayList<>();
         userRepository.findAll().forEach(u -> {
             if (u.getRole() == Role.ADMIN && !u.getId().equals(admin1.getId()) && !u.getId().equals(admin2.getId()) && u.isActive()) {
                 u.setActive(false);
-                userRepository.save(u);
+                deactivatedOthers.add(userRepository.save(u));
             }
         });
+
+        try {
 
         assertEquals(2, userRepository.countActiveAdmins(), "Precondition: Exactly 2 active admins must exist");
 
@@ -106,11 +110,22 @@ class UserServiceConcurrencyIntegrationTest {
         assertEquals(1, successCount.get(), "Exactly one concurrent deactivation must succeed");
         assertEquals(1, conflictCount.get(), "Exactly one concurrent deactivation must fail with CONFLICT");
         assertEquals(1, userRepository.countActiveAdmins(), "Exactly 1 active admin must remain in database");
-
-        // Restore: Reactivate default admin if needed
-        userRepository.findByEmail("admin@cloudsec.local").ifPresent(admin -> {
-            admin.setActive(true);
-            userRepository.save(admin);
-        });
+        } finally {
+            // Restore all previously active admins and clean up temporary ones
+            for (User prev : deactivatedOthers) {
+                userRepository.findById(prev.getId()).ifPresent(u -> {
+                    u.setActive(true);
+                    userRepository.save(u);
+                });
+            }
+            userRepository.findByEmail("admin@cloudsec.local").ifPresent(admin -> {
+                admin.setActive(true);
+                userRepository.save(admin);
+            });
+            userRepository.findByEmail("dhanushka1042007@gmail.com").ifPresent(admin -> {
+                admin.setActive(true);
+                userRepository.save(admin);
+            });
+        }
     }
 }

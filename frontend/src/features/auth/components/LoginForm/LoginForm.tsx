@@ -41,23 +41,30 @@ export const LoginForm: React.FC = () => {
   const { user, isAuthenticated, setSession, clearSession } = useAuthStore();
 
   const handleQuickFill = (role: 'ADMIN' | 'ANALYST') => {
+    const devDemoPass = import.meta.env.VITE_DEMO_ADMIN_PASSWORD || '';
     if (role === 'ADMIN') {
       setEmail('admin@cloudsec.local');
-      setPassword('Admin@CloudSec2026!');
+      setPassword(devDemoPass);
     } else {
       setEmail('alice.analyst@cloudsec.local');
-      setPassword('Admin@CloudSec2026!');
+      setPassword(devDemoPass);
     }
   };
 
   const handleDirectDemoLogin = async () => {
+    const devDemoPass = import.meta.env.VITE_DEMO_ADMIN_PASSWORD || '';
+    if (!devDemoPass) {
+      setEmail('admin@cloudsec.local');
+      setError('Enter your configured password (from .env DEV_SEED_PASSWORD) or set VITE_DEMO_ADMIN_PASSWORD in frontend/.env.local.');
+      return;
+    }
     handleQuickFill('ADMIN');
     try {
       setLoading(true);
       setError(null);
       const res = await apiClient.post<LoginResponse>(API_ENDPOINTS.AUTH.LOGIN, {
         email: 'admin@cloudsec.local',
-        password: 'Admin@CloudSec2026!',
+        password: devDemoPass,
       });
       if (res.user && res.accessToken) {
         setSession(res.user, res.accessToken, res.expiresIn);

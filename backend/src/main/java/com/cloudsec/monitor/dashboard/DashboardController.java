@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/dashboard")
@@ -24,6 +25,11 @@ public class DashboardController {
 
     public DashboardController(DashboardService dashboardService) {
         this.dashboardService = dashboardService;
+    }
+
+    @GetMapping("/overview")
+    public ResponseEntity<Map<String, Object>> getUnifiedOverview() {
+        return ResponseEntity.ok(dashboardService.getUnifiedOverview());
     }
 
     @GetMapping("/summary")

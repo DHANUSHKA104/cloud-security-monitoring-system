@@ -3,53 +3,29 @@ import { dashboardService } from '../services/dashboardService';
 import { POLL_INTERVAL_MS } from '@/constants/app.constants';
 
 export const useDashboardData = () => {
-  const summaryQuery = useQuery({
-    queryKey: ['dashboard', 'summary'],
-    queryFn: dashboardService.getSummary,
+  // Single aggregate endpoint, deduplicates in-flight calls and pauses when tab is hidden
+  const overviewQuery = useQuery({
+    queryKey: ['dashboard', 'overview'],
+    queryFn: dashboardService.getOverview,
     refetchInterval: POLL_INTERVAL_MS,
+    refetchIntervalInBackground: false,
   });
 
-  const trendsQuery = useQuery({
-    queryKey: ['dashboard', 'trends'],
-    queryFn: dashboardService.getTrends,
-    refetchInterval: POLL_INTERVAL_MS,
-  });
-
-  const workloadQuery = useQuery({
-    queryKey: ['dashboard', 'workload'],
-    queryFn: dashboardService.getWorkload,
-    refetchInterval: POLL_INTERVAL_MS,
-  });
-
-  const atRiskQuery = useQuery({
-    queryKey: ['dashboard', 'at-risk'],
-    queryFn: dashboardService.getAtRisk,
-    refetchInterval: POLL_INTERVAL_MS,
-  });
-
-  const insightsQuery = useQuery({
-    queryKey: ['dashboard', 'insights'],
-    queryFn: dashboardService.getInsights,
-    refetchInterval: 30000,
-  });
+  const data = overviewQuery.data;
 
   return {
-    summary: summaryQuery.data,
-    trends: trendsQuery.data,
-    workload: workloadQuery.data,
-    atRisk: atRiskQuery.data,
-    insights: insightsQuery.data,
-    isLoading:
-      summaryQuery.isLoading ||
-      trendsQuery.isLoading ||
-      workloadQuery.isLoading ||
-      atRiskQuery.isLoading,
+    overview: data,
+    summary: data?.summary,
+    trends: data?.trends,
+    workload: data?.workload,
+    atRisk: data?.atRisk,
+    insights: data?.insights,
+    feed: data?.feed,
+    isLoading: overviewQuery.isLoading,
     refetchAll: () => {
-      summaryQuery.refetch();
-      trendsQuery.refetch();
-      workloadQuery.refetch();
-      atRiskQuery.refetch();
-      insightsQuery.refetch();
+      if (!overviewQuery.isFetching) {
+        overviewQuery.refetch();
+      }
     },
   };
 };

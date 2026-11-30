@@ -6,9 +6,9 @@ spring:
   application:
     name: cloudsec-monitor-backend-test
   datasource:
-    url: ${DB_URL:jdbc:postgresql://127.0.0.1:5432/cloudsec_test}
+    url: ${DB_URL:jdbc:postgresql://127.0.0.1:5432/cloudsec}
     username: ${DB_USER:cloudsec}
-    password: ${DB_PASSWORD:CloudSecLocal_DbPass_2026_Secure!}
+    password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
@@ -23,24 +23,28 @@ spring:
     baseline-on-migrate: true
     locations: classpath:db/migration
     placeholders:
-      analyticsDbPassword: ${ANALYTICS_DB_PASSWORD:AnalyticsRo_LocalPass_2026_Secure!}
+      analyticsDbPassword: ${ANALYTICS_DB_PASSWORD}
 
 app:
   jwt:
-    secret: ${JWT_SECRET:c8f1e29a4b3d7e5c6a8b0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a}
+    secret: ${JWT_SECRET:test_only_placeholder_jwt_secret_key_for_ci_do_not_use_in_prod_000000}
     access-token-expiration-minutes: 15
     refresh-token-expiration-days: 7
   mfa:
-    encryption-key: ${MFA_ENCRYPTION_KEY:c8f1e29a4b3d7e5c6a8b0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a}
+    encryption-key: ${MFA_ENCRYPTION_KEY:test_only_placeholder_mfa_aes256_key_for_ci_do_not_use_in_prod}
   sim:
-    api-key: ${SIM_API_KEY:sim_sec_9f8e7d6c5b4a3210fedcba9876543210}
+    api-key: ${SIM_API_KEY:test_only_placeholder_sim_key}
     admin-email: admin@cloudsec.local
-    admin-password: ${SIM_ADMIN_PASSWORD:Admin@CloudSec2026!}
+    admin-password: ${SIM_ADMIN_PASSWORD:TestOnlyAdminPass!99}
+  agent:
+    api-key: ${AGENT_API_KEY:test_only_placeholder_agent_key}
+  security:
+    trust-forwarded-for: ${SECURITY_TRUST_FORWARDED_FOR:false}
   seed:
-    dev-password: ${DEV_SEED_PASSWORD:Admin@CloudSec2026!}
+    dev-password: ${DEV_SEED_PASSWORD:TestOnlyAdminPass!99}
   analytics:
     url: ${ANALYTICS_URL:http://127.0.0.1:8000}
-    api-key: ${ANALYTICS_API_KEY:ana_sec_1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d}
+    api-key: ${ANALYTICS_API_KEY:test_only_placeholder_analytics_key}
     timeout-ms: 2000
     cache-ttl-seconds: 60
   cors:

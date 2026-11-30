@@ -33,6 +33,9 @@ public class PlaybookStep {
     @Column(name = "risk_level", nullable = false, length = 20)
     private String riskLevel = "LOW";
 
+    @Column(name = "action_code", length = 50)
+    private String actionCode;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -109,6 +112,14 @@ public class PlaybookStep {
 
     public void setRiskLevel(String riskLevel) {
         this.riskLevel = riskLevel;
+    }
+
+    public String getActionCode() {
+        return actionCode;
+    }
+
+    public void setActionCode(String actionCode) {
+        this.actionCode = actionCode;
     }
 
     public Instant getCreatedAt() {

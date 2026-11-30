@@ -23,9 +23,9 @@ public class MfaCryptoConverter implements AttributeConverter<String, String> {
     private static final int GCM_TAG_LENGTH = 128;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
-    private static volatile String configuredKey = "c8f1e29a4b3d7e5c6a8b0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a";
+    private static volatile String configuredKey;
 
-    @Value("${app.mfa.encryption-key:${app.jwt.secret:c8f1e29a4b3d7e5c6a8b0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a}}")
+    @Value("${app.mfa.encryption-key:${app.jwt.secret}}")
     public void setEncryptionKey(String key) {
         if (key != null && !key.isBlank()) {
             configuredKey = key;
@@ -33,6 +33,9 @@ public class MfaCryptoConverter implements AttributeConverter<String, String> {
     }
 
     private static SecretKeySpec getKeySpec() {
+        if (configuredKey == null || configuredKey.isBlank()) {
+            throw new IllegalStateException("MFA_ENCRYPTION_KEY or JWT_SECRET environment variable must be configured");
+        }
         try {
             byte[] keyBytes = configuredKey.getBytes(StandardCharsets.UTF_8);
             if (keyBytes.length != 32) {

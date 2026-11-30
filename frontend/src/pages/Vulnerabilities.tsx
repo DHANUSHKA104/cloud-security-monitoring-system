@@ -1,0 +1,311 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { apiClient } from '@/services/api/apiClient';
+import { useAuth } from '@/contexts/AuthContext';
+import { ShieldCheck, Play, CheckCircle2 } from 'lucide-react';
+import {
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+  Tooltip,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Legend,
+} from 'recharts';
+
+interface VulnerabilityFinding {
+  id: string;
+  assetId: string;
+  assetName: string;
+  assetCode: string;
+  cveId: string;
+  cveDescription: string;
+  cveProduct: string;
+  installedVersion: string;
+  fixedVersion: string | null;
+  cvssScore: number;
+  severity: string;
+  status: string;
+  detectedAt: string;
+  lastSeenAt: string;
+  patchedAt: string | null;
+}
+
+interface TopAsset {
+  assetName: string;
+  assetCode: string;
+  findingCount: number;
+  maxCvss: number;
+}
+
+interface SummaryData {
+  activeVulnerabilities: number;
+  distinctVulnerablePackages?: number;
+  critical: number;
+  high: number;
+  medium: number;
+  low: number;
+  patched: number;
+  topAssets?: TopAsset[];
+}
+
+const SEV_COLORS: Record<string, string> = {
+  Critical: '#ef4444',
+  High: '#f97316',
+  Medium: '#eab308',
+  Low: '#3b82f6',
+};
+
+export const Vulnerabilities: React.FC = () => {
+  const { user } = useAuth();
+  const canScan = user?.role === 'ADMIN' || user?.role === 'ANALYST';
+
+  const [findings, setFindings] = useState<VulnerabilityFinding[]>([]);
+  const [summary, setSummary] = useState<SummaryData>({
+    activeVulnerabilities: 0,
+    distinctVulnerablePackages: 0,
+    critical: 0,
+    high: 0,
+    medium: 0,
+    low: 0,
+    patched: 0,
+    topAssets: [],
+  });
+  const [loading, setLoading] = useState<boolean>(true);
+  const [scanning, setScanning] = useState<boolean>(false);
+  const [scanMessage, setScanMessage] = useState<string | null>(null);
+
+  const fetchFindings = useCallback(async () => {
+    try {
+      const data = await apiClient.get<{ content: VulnerabilityFinding[] }>('/api/vulnerabilities?size=100');
+      setFindings(data.content || []);
+      const sum = await apiClient.get<SummaryData>('/api/vulnerabilities/summary');
+      setSummary(sum);
+    } catch (e) {
+      console.error('Failed to load vulnerability findings:', e);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchFindings();
+  }, [fetchFindings]);
+
+  const handleRunScan = async () => {
+    setScanning(true);
+    setScanMessage(null);
+    try {
+      const res = await apiClient.post<any>('/api/vulnerabilities/scan');
+      setScanMessage(`Scan finished! Scanned ${res.scannedAssets || 0} assets across the fleet.`);
+      fetchFindings();
+    } catch (e) {
+      setScanMessage('Failed to trigger scan (Admin or Analyst role required).');
+    } finally {
+      setScanning(false);
+      setTimeout(() => setScanMessage(null), 5000);
+    }
+  };
+
+  const getCvssBadge = (score: number) => {
+    if (score >= 9.0) return 'bg-red-950/80 text-red-400 border-red-700/60';
+    if (score >= 7.0) return 'bg-amber-950/80 text-amber-400 border-amber-700/60';
+    if (score >= 4.0) return 'bg-yellow-950/80 text-yellow-400 border-yellow-700/60';
+    return 'bg-blue-950/80 text-blue-400 border-blue-700/60';
+  };
+
+  const donutData = [
+    { name: 'Critical', value: summary.critical },
+    { name: 'High', value: summary.high },
+    { name: 'Medium', value: summary.medium },
+    { name: 'Low', value: summary.low },
+  ].filter((d) => d.value > 0);
+
+  const topAssetsData = (summary.topAssets || []).map((a) => ({
+    name: a.assetName,
+    findings: a.findingCount,
+  }));
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-purple-900/20 pb-5">
+        <div>
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-bold text-white tracking-tight">NVD Vulnerability Scanner</h1>
+            <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-violet-950/80 text-violet-300 border border-violet-800/40">
+              Debian Policy 5.6.12
+            </span>
+          </div>
+          <p className="text-sm text-slate-400 mt-1">
+            Upstream CVE range matching (epoch/revision stripped) paired with distro fixed-version backport checks.
+          </p>
+        </div>
+
+        {canScan && (
+          <div className="flex items-center gap-3">
+            <button
+              onClick={handleRunScan}
+              disabled={scanning}
+              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white text-sm font-semibold shadow-lg shadow-violet-900/30 transition-all disabled:opacity-50"
+            >
+              <Play className={`w-4 h-4 ${scanning ? 'animate-spin' : ''}`} />
+              {scanning ? 'Scanning Fleet...' : 'Run On-Demand Scan'}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {scanMessage && (
+        <div className="p-3.5 rounded-xl bg-violet-950/60 border border-violet-800/50 text-violet-300 text-sm flex items-center gap-2 animate-fadeIn">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+          {scanMessage}
+        </div>
+      )}
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="p-4 rounded-xl bg-[#0e0c1f] border border-purple-900/30">
+          <div className="text-xs font-medium text-slate-400 uppercase tracking-wider">Potentially Vulnerable</div>
+          <div className="text-2xl font-bold text-white mt-1">{summary.activeVulnerabilities}</div>
+          <div className="text-[11px] text-slate-500 mt-0.5">{summary.distinctVulnerablePackages || 0} distinct asset packages</div>
+        </div>
+        <div className="p-4 rounded-xl bg-[#0e0c1f] border border-red-900/40">
+          <div className="text-xs font-medium text-red-400 uppercase tracking-wider">Critical</div>
+          <div className="text-2xl font-bold text-red-400 mt-1">{summary.critical}</div>
+        </div>
+        <div className="p-4 rounded-xl bg-[#0e0c1f] border border-amber-900/40">
+          <div className="text-xs font-medium text-amber-400 uppercase tracking-wider">High</div>
+          <div className="text-2xl font-bold text-amber-400 mt-1">{summary.high}</div>
+        </div>
+        <div className="p-4 rounded-xl bg-[#0e0c1f] border border-yellow-900/40">
+          <div className="text-xs font-medium text-yellow-400 uppercase tracking-wider">Medium</div>
+          <div className="text-2xl font-bold text-yellow-400 mt-1">{summary.medium}</div>
+        </div>
+        <div className="p-4 rounded-xl bg-[#0e0c1f] border border-emerald-900/40">
+          <div className="text-xs font-medium text-emerald-400 uppercase tracking-wider">Patched / Resolved</div>
+          <div className="text-2xl font-bold text-emerald-400 mt-1">{summary.patched}</div>
+        </div>
+      </div>
+
+      {/* Charts Row: Severity Donut & Top-5 Vulnerable Assets Bar */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="p-5 rounded-xl bg-[#0e0c1f] border border-purple-900/20 shadow-xl">
+          <h3 className="text-sm font-semibold text-white mb-1">Findings by Severity</h3>
+          <p className="text-xs text-slate-400 mb-3">Active POTENTIALLY_VULNERABLE CVE distribution</p>
+          <div className="h-52 w-full">
+            {donutData.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-xs text-slate-500">No active findings to chart</div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={donutData} dataKey="value" nameKey="name" innerRadius={48} outerRadius={75} paddingAngle={3}>
+                    {donutData.map((d) => (
+                      <Cell key={d.name} fill={SEV_COLORS[d.name] || '#6366f1'} />
+                    ))}
+                  </Pie>
+                  <Tooltip contentStyle={{ backgroundColor: '#15122b', borderColor: '#4c1d95', color: '#e2e8f0', fontSize: '12px' }} />
+                  <Legend wrapperStyle={{ fontSize: '11px' }} />
+                </PieChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+        </div>
+
+        <div className="p-5 rounded-xl bg-[#0e0c1f] border border-purple-900/20 shadow-xl">
+          <h3 className="text-sm font-semibold text-white mb-1">Top 5 Vulnerable Assets</h3>
+          <p className="text-xs text-slate-400 mb-3">Endpoints ranked by active unpatched CVE count</p>
+          <div className="h-52 w-full">
+            {topAssetsData.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-xs text-slate-500">No vulnerable assets recorded</div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={topAssetsData} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#2e1065" vertical={false} />
+                  <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} />
+                  <YAxis stroke="#94a3b8" fontSize={11} allowDecimals={false} />
+                  <Tooltip contentStyle={{ backgroundColor: '#15122b', borderColor: '#4c1d95', color: '#e2e8f0', fontSize: '12px' }} />
+                  <Bar dataKey="findings" name="Active CVEs" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Findings Table */}
+      <div className="rounded-xl bg-[#0e0c1f] border border-purple-900/20 overflow-hidden shadow-xl">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-[#15122b] text-slate-400 text-xs uppercase tracking-wider border-b border-purple-900/30">
+              <tr>
+                <th className="py-3 px-4">CVE ID & Vulnerability</th>
+                <th className="py-3 px-4">CVSS Score</th>
+                <th className="py-3 px-4">Asset / Endpoint</th>
+                <th className="py-3 px-4">Package</th>
+                <th className="py-3 px-4">Installed Version</th>
+                <th className="py-3 px-4">Fixed Version</th>
+                <th className="py-3 px-4 text-right">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-purple-900/10">
+              {findings.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-12 text-center text-slate-500">
+                    <ShieldCheck className="w-8 h-8 mx-auto mb-2 opacity-40 text-emerald-400" />
+                    {loading ? 'Loading findings...' : 'No vulnerability findings detected. Packages scan automatically on sync.'}
+                  </td>
+                </tr>
+              ) : (
+                findings.map((f) => (
+                  <tr key={f.id} className="hover:bg-purple-950/20 transition-colors">
+                    <td className="py-3.5 px-4">
+                      <div className="font-mono text-sm font-bold text-purple-300">{f.cveId}</div>
+                      <div className="text-xs text-slate-400 line-clamp-1 max-w-sm mt-0.5">{f.cveDescription}</div>
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <span className={`px-2.5 py-1 rounded text-xs font-bold border ${getCvssBadge(f.cvssScore)}`}>
+                        {f.cvssScore} {f.severity}
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <div className="text-sm font-semibold text-slate-200">{f.assetName}</div>
+                      <div className="text-xs font-mono text-slate-500">{f.assetCode}</div>
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <span className="font-mono text-xs text-slate-300">{f.cveProduct}</span>
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <span className="font-mono text-xs text-rose-300 bg-rose-950/40 px-2 py-0.5 rounded border border-rose-900/30">
+                        {f.installedVersion}
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <span className="font-mono text-xs text-emerald-300 bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-900/30">
+                        {f.fixedVersion || 'Unspecified'}
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-4 text-right">
+                      <span
+                        className={`px-2.5 py-1 rounded text-xs font-bold ${
+                          f.status === 'PATCHED'
+                            ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
+                            : 'bg-amber-950 text-amber-300 border border-amber-800'
+                        }`}
+                      >
+                        {f.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+};

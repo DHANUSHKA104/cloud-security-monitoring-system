@@ -14,6 +14,12 @@
 
 ---
 
+> **NVD Attribution**: This product uses data from the NVD API but is not endorsed or certified by the NVD.
+>
+> **OS & Agent Scope**: On Ubuntu/WSL Linux, `agent.py` tails `/var/log/auth.log` and enumerates packages via `dpkg-query -W -f='${db:Status-Status}\t${Package}\t${Version}\t${Architecture}\n'`. On Windows hosts, `agent.py` defaults to tail-a-file mode against `./logs/auth.log` (native Windows event log / package scanning is not executed). Application containment is HTTP/API-layer only (`IpBlocklistFilter` before Spring Security).
+>
+> **Demo Reset & Verification**: Run `python scripts/reset_demo.py` to reset demo data, then run `python demo_attack.py` or `python verify_all.py`.
+
 ## 1. Overview
 The **Cloud Security Monitoring System** is a real-time SOC (Security Operations Center) platform designed to handle security incident ingestion, smart automated routing to on-shift analysts based on a multi-factor scoring model, proactive SLA tracking with automated 2-tier escalation, and live executive dashboard monitoring.
 

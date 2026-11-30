@@ -23,6 +23,12 @@ public class ProdStartupValidator {
     @Value("${JWT_SECRET:#{null}}")
     private String jwtSecret;
 
+    @Value("${AGENT_API_KEY:#{null}}")
+    private String agentApiKey;
+
+    @Value("${MFA_ENCRYPTION_KEY:#{null}}")
+    private String mfaEncryptionKey;
+
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
 
@@ -38,6 +44,12 @@ public class ProdStartupValidator {
         }
         if (jwtSecret == null || jwtSecret.trim().isEmpty() || jwtSecret.contains("development")) {
             throw new IllegalStateException("Production startup aborted: JWT_SECRET environment variable is missing or using default development secret.");
+        }
+        if (agentApiKey == null || agentApiKey.trim().isEmpty() || agentApiKey.contains("89abcdef")) {
+            throw new IllegalStateException("Production startup aborted: AGENT_API_KEY environment variable is missing or using an insecure default.");
+        }
+        if (mfaEncryptionKey == null || mfaEncryptionKey.trim().isEmpty()) {
+            throw new IllegalStateException("Production startup aborted: MFA_ENCRYPTION_KEY environment variable is missing.");
         }
 
         // Initialize production admin if no users exist

@@ -148,11 +148,16 @@ export const SignupForm: React.FC = () => {
           <button
             type="button"
             onClick={async () => {
+              const devDemoPass = import.meta.env.VITE_DEMO_ADMIN_PASSWORD || '';
+              if (!devDemoPass) {
+                navigate(ROUTES.LOGIN);
+                return;
+              }
               try {
                 setLoading(true);
                 const res = await apiClient.post<LoginResponse>(API_ENDPOINTS.AUTH.LOGIN, {
                   email: 'admin@cloudsec.local',
-                  password: 'Admin@CloudSec2026!',
+                  password: devDemoPass,
                 });
                 if (res.user && res.accessToken) {
                   setSession(res.user, res.accessToken, res.expiresIn);

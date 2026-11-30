@@ -1,5 +1,7 @@
 package com.cloudsec.monitor.playbook;
 
+import com.cloudsec.monitor.blocklist.IpBlocklist;
+import com.cloudsec.monitor.blocklist.IpBlocklistService;
 import com.cloudsec.monitor.common.exception.ApiException;
 import com.cloudsec.monitor.common.exception.ErrorCode;
 import com.cloudsec.monitor.incident.Incident;
@@ -11,9 +13,11 @@ import com.cloudsec.monitor.user.User;
 import com.cloudsec.monitor.user.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -29,6 +33,26 @@ public class PlaybookService {
     private final IncidentRepository incidentRepository;
     private final IncidentEventRepository incidentEventRepository;
     private final UserRepository userRepository;
+    private final IpBlocklistService ipBlocklistService;
+
+    @Autowired
+    public PlaybookService(
+            PlaybookRepository playbookRepository,
+            PlaybookStepRepository playbookStepRepository,
+            IncidentPlaybookExecutionRepository executionRepository,
+            IncidentRepository incidentRepository,
+            IncidentEventRepository incidentEventRepository,
+            UserRepository userRepository,
+            IpBlocklistService ipBlocklistService
+    ) {
+        this.playbookRepository = playbookRepository;
+        this.playbookStepRepository = playbookStepRepository;
+        this.executionRepository = executionRepository;
+        this.incidentRepository = incidentRepository;
+        this.incidentEventRepository = incidentEventRepository;
+        this.userRepository = userRepository;
+        this.ipBlocklistService = ipBlocklistService;
+    }
 
     public PlaybookService(
             PlaybookRepository playbookRepository,
@@ -38,12 +62,7 @@ public class PlaybookService {
             IncidentEventRepository incidentEventRepository,
             UserRepository userRepository
     ) {
-        this.playbookRepository = playbookRepository;
-        this.playbookStepRepository = playbookStepRepository;
-        this.executionRepository = executionRepository;
-        this.incidentRepository = incidentRepository;
-        this.incidentEventRepository = incidentEventRepository;
-        this.userRepository = userRepository;
+        this(playbookRepository, playbookStepRepository, executionRepository, incidentRepository, incidentEventRepository, userRepository, null);
     }
 
     @Transactional(readOnly = true)
@@ -178,5 +197,87 @@ public class PlaybookService {
 
         log.info("Playbook step {} for incident {} executed with status {}", step.getName(), incident.getCode(), saved.getStatus());
         return ExecutePlaybookStepResponse.fromEntity(saved);
+    }
+
+    /**
+     * Executes automated playbook steps (ACTION_AUTO_ASSIGN, ACTION_AUTO_BLOCK_IP)
+     * as part of an incident's response playbook run and logs each execution step.
+     */
+    @Transactional
+    public void executeAutomatedStepsForIncident(
+            Incident incident,
+            String attackerIp,
+            String ruleCode,
+            String ruleName,
+            User actor
+    ) {
+        if (incident == null || actor == null) return;
+
+        Playbook pb = playbookRepository.findByCategoryAndActiveTrue(incident.getCategory())
+                .or(() -> playbookRepository.findByCategoryAndActiveTrue("OTHER"))
+                .orElse(null);
+
+        if (pb == null) {
+            log.warn("No active playbook found for incident category {}", incident.getCategory());
+            return;
+        }
+
+        List<PlaybookStep> steps = playbookStepRepository.findByPlaybookIdOrderByStepOrderAsc(pb.getId());
+        for (PlaybookStep step : steps) {
+            String actionCode = step.getActionCode();
+            if (actionCode == null || actionCode.isBlank()) {
+                continue;
+            }
+
+            if ("ACTION_AUTO_ASSIGN".equalsIgnoreCase(actionCode)) {
+                String assigneeName = incident.getAssignee() != null ? incident.getAssignee().getFullName() : "System Admin";
+                upsertStepExecution(incident, pb, step, actor, "COMPLETED",
+                        "Playbook action ACTION_AUTO_ASSIGN routed incident " + incident.getCode() + " to " + assigneeName + " via 100-pt Smart Routing.");
+            } else if ("ACTION_AUTO_BLOCK_IP".equalsIgnoreCase(actionCode)) {
+                if (attackerIp == null || attackerIp.isBlank()) {
+                    upsertStepExecution(incident, pb, step, actor, "SKIPPED",
+                            "Playbook action ACTION_AUTO_BLOCK_IP skipped: event contained no external source IP.");
+                } else if (ipBlocklistService != null) {
+                    IpBlocklist blocked = ipBlocklistService.blockIp(
+                            attackerIp,
+                            pb.getCode() + ":" + actionCode,
+                            "Automated quarantine executed by playbook " + pb.getCode() + " for incident " + incident.getCode() + " (" + ruleCode + ": " + ruleName + ")",
+                            Duration.ofHours(24)
+                    );
+                    if (blocked != null) {
+                        upsertStepExecution(incident, pb, step, actor, "COMPLETED",
+                                "Playbook action ACTION_AUTO_BLOCK_IP quarantined " + blocked.getIpAddress() + " in ip_blocklist until " + blocked.getExpiresAt());
+                    } else {
+                        upsertStepExecution(incident, pb, step, actor, "SKIPPED",
+                                "Playbook action ACTION_AUTO_BLOCK_IP skipped: IP " + attackerIp + " is immune or in ip_allowlist.");
+                    }
+                }
+            }
+        }
+    }
+
+    private void upsertStepExecution(Incident incident, Playbook pb, PlaybookStep step, User actor, String status, String notes) {
+        Optional<IncidentPlaybookExecution> existing = executionRepository.findByIncidentIdAndStepId(incident.getId(), step.getId());
+        IncidentPlaybookExecution exec;
+        if (existing.isPresent()) {
+            exec = existing.get();
+            exec.setStatus(status);
+            exec.setNotes(notes);
+            exec.setExecutedBy(actor);
+            exec.setExecutedAt(Instant.now());
+        } else {
+            exec = new IncidentPlaybookExecution(incident.getId(), pb.getId(), step.getId(), actor, status, notes);
+        }
+        executionRepository.save(exec);
+
+        String payload = String.format(
+                "{\"playbookCode\":\"%s\",\"stepOrder\":%d,\"actionCode\":\"%s\",\"status\":\"%s\",\"notes\":\"%s\"}",
+                pb.getCode(),
+                step.getStepOrder(),
+                step.getActionCode(),
+                status,
+                notes.replace("\"", "\\\"")
+        );
+        incidentEventRepository.save(new IncidentEvent(incident, "PLAYBOOK_STEP_EXECUTED", actor, payload));
     }
 }

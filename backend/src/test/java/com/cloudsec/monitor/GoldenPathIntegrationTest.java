@@ -22,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.*;
@@ -37,6 +38,9 @@ class GoldenPathIntegrationTest {
     @Autowired
     private TestRestTemplate restTemplate;
 
+    @Value("${app.seed.dev-password}")
+    private String adminSeedPassword;
+
     @BeforeEach
     void setupRestTemplate() {
         restTemplate.getRestTemplate().setRequestFactory(new JdkClientHttpRequestFactory());
@@ -48,7 +52,7 @@ class GoldenPathIntegrationTest {
         // ====================================================================
         // STEP 1 (Module 01 - Auth & RBAC): Authenticate as SOC Admin
         // ====================================================================
-        LoginRequest loginReq = new LoginRequest("admin@cloudsec.local", "Admin@CloudSec2026!");
+        LoginRequest loginReq = new LoginRequest("admin@cloudsec.local", adminSeedPassword);
         ResponseEntity<LoginResponse> loginRes = restTemplate.postForEntity("/api/auth/login", loginReq, LoginResponse.class);
         assertEquals(HttpStatus.OK, loginRes.getStatusCode(), "Admin login must succeed");
         assertNotNull(loginRes.getBody());

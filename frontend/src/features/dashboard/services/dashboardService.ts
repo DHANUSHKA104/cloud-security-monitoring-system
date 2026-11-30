@@ -9,7 +9,33 @@ import {
   Insights,
 } from '@/types/models.types';
 
+export interface UnifiedDashboardOverview {
+  summary: DashboardSummary;
+  trends: DashboardTrends;
+  workload: AnalystWorkload[];
+  atRisk: Incident[];
+  insights: Insights;
+  feed: IncidentEvent[];
+  incidentsByStatus: Record<string, number>;
+  assetsByCriticality: Record<string, number>;
+  assetsByProvider: Record<string, number>;
+  alertsBySeverity: Record<string, number>;
+  vulnsBySeverity: Record<string, number>;
+  distinctVulnerablePackages: number;
+  riskSummary?: {
+    threatIndex: number;
+    formula: string;
+    assetCount: number;
+    topRiskAssets: { assetId: string; assetName: string; criticality: string; score: number }[];
+  };
+  riskTrend?: { time: string; score: number }[];
+  hourlyEvents?: { hour: string; normal: number; anomalous: number }[];
+}
+
 export const dashboardService = {
+  getOverview: () =>
+    apiClient.get<UnifiedDashboardOverview>('/api/dashboard/overview'),
+
   getSummary: () =>
     apiClient.get<DashboardSummary>(API_ENDPOINTS.DASHBOARD.SUMMARY),
 

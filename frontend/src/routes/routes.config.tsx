@@ -15,6 +15,11 @@ import {
   IncidentDetails,
   Assets,
   Workflows,
+  LogExplorer,
+  AlertWorkbench,
+  Vulnerabilities,
+  Blocklist,
+  KnowledgeBase,
   NotFound,
 } from '@/pages';
 import { ROUTES } from '@/constants/routes.constants';
@@ -59,12 +64,32 @@ export const routesConfig: RouteObject[] = [
             element: <Dashboard />,
           },
           {
+            path: ROUTES.EVENTS,
+            element: <LogExplorer />,
+          },
+          {
+            path: ROUTES.ALERTS,
+            element: <AlertWorkbench />,
+          },
+          {
             path: ROUTES.INCIDENTS,
             element: <Incidents />,
           },
           {
             path: '/incidents/:id',
             element: <IncidentDetails />,
+          },
+          {
+            path: ROUTES.VULNERABILITIES,
+            element: <Vulnerabilities />,
+          },
+          {
+            path: ROUTES.BLOCKLIST,
+            element: <Blocklist />,
+          },
+          {
+            path: ROUTES.KNOWLEDGE_BASE,
+            element: <KnowledgeBase />,
           },
           {
             path: ROUTES.ASSETS,

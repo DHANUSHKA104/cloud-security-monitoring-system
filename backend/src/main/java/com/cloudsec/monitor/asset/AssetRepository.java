@@ -14,6 +14,8 @@ public interface AssetRepository extends JpaRepository<Asset, UUID>, JpaSpecific
 
     Optional<Asset> findByCodeIgnoreCase(String code);
 
+    Optional<Asset> findByNameIgnoreCase(String name);
+
     Optional<Asset> findByResourceId(String resourceId);
 
     boolean existsByCode(String code);

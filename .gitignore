@@ -1,8 +1,19 @@
-# Environment files
+# Environment & local config files
 .env
 .env.local
 .env.*.local
 !.env.example
+application-local.yml
+**/application-local.yml
+
+# Agent spools, offsets, logs & DB backups
+offset.json
+offset.dat
+spool.jsonl
+dead_letter.jsonl
+agent_spool/
+logs/
+cloudsec_demo_backup.dump
 
 # Java & Maven
 target/
@@ -36,7 +47,6 @@ venv/
 ENV/
 build/
 develop-eggs/
-dist/
 downloads/
 eggs/
 .eggs/

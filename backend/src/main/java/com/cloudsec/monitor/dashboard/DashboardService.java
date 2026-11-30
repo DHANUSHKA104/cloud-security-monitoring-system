@@ -1,9 +1,18 @@
 package com.cloudsec.monitor.dashboard;
 
+import com.cloudsec.monitor.asset.Asset;
 import com.cloudsec.monitor.asset.AssetRepository;
+import com.cloudsec.monitor.asset.CloudProvider;
 import com.cloudsec.monitor.asset.Criticality;
+import com.cloudsec.monitor.detection.AlertRepository;
+import com.cloudsec.monitor.event.SecurityEvent;
+import com.cloudsec.monitor.event.SecurityEventRepository;
 import com.cloudsec.monitor.playbook.PlaybookRepository;
 import com.cloudsec.monitor.playbook.IncidentPlaybookExecutionRepository;
+import com.cloudsec.monitor.risk.RiskScoreHistoryRepository;
+import com.cloudsec.monitor.risk.RiskScoringService;
+import com.cloudsec.monitor.vulnerability.VulnerabilityFindingRepository;
+import com.cloudsec.monitor.vulnerability.VulnerabilityScannerService;
 import com.cloudsec.monitor.dashboard.dto.AnalystWorkloadResponse;
 import com.cloudsec.monitor.dashboard.dto.DashboardEventFeedResponse;
 import com.cloudsec.monitor.dashboard.dto.DashboardInsightsResponse;
@@ -62,6 +71,21 @@ public class DashboardService {
     @Autowired(required = false)
     private IncidentPlaybookExecutionRepository executionRepository;
 
+    @Autowired(required = false)
+    private AlertRepository alertRepository;
+
+    @Autowired(required = false)
+    private VulnerabilityFindingRepository findingRepository;
+
+    @Autowired(required = false)
+    private SecurityEventRepository securityEventRepository;
+
+    @Autowired(required = false)
+    private RiskScoringService riskScoringService;
+
+    @Autowired(required = false)
+    private RiskScoreHistoryRepository riskScoreHistoryRepository;
+
     public DashboardService(
             IncidentRepository incidentRepository,
             IncidentEventRepository incidentEventRepository,
@@ -69,7 +93,7 @@ public class DashboardService {
             ShiftRepository shiftRepository,
             String analyticsUrl
     ) {
-        this(incidentRepository, incidentEventRepository, userRepository, shiftRepository, analyticsUrl, "cloudsec-analytics-key");
+        this(incidentRepository, incidentEventRepository, userRepository, shiftRepository, analyticsUrl, "");
     }
 
     @Autowired
@@ -411,5 +435,121 @@ public class DashboardService {
                 coverageGaps,
                 resolutionStats
         );
+    }
+
+    /**
+     * Single aggregate dashboard endpoint delivering core incident stats plus
+     * SIEM donuts, risk index, trend line, and event_timestamp hourly volume.
+     */
+    public Map<String, Object> getUnifiedOverview() {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("summary", getSummary());
+        result.put("trends", getTrends());
+        result.put("workload", getWorkload());
+        result.put("atRisk", getAtRisk());
+        result.put("insights", getInsights());
+        result.put("feed", getFeed(20));
+
+        // 1. Incidents by Status Donut
+        Map<String, Long> incidentsByStatus = new LinkedHashMap<>();
+        for (IncidentStatus st : IncidentStatus.values()) {
+            incidentsByStatus.put(st.name(), 0L);
+        }
+        for (Incident inc : incidentRepository.findAll()) {
+            incidentsByStatus.merge(inc.getStatus().name(), 1L, Long::sum);
+        }
+        result.put("incidentsByStatus", incidentsByStatus);
+
+        // 2. Assets by Criticality & Cloud Provider Donuts
+        Map<String, Long> assetsByCriticality = new LinkedHashMap<>();
+        for (Criticality c : Criticality.values()) assetsByCriticality.put(c.name(), 0L);
+        Map<String, Long> assetsByProvider = new LinkedHashMap<>();
+        for (CloudProvider p : CloudProvider.values()) assetsByProvider.put(p.name(), 0L);
+        if (assetRepository != null) {
+            for (Asset a : assetRepository.findAll()) {
+                if (a.isActive()) {
+                    assetsByCriticality.merge(a.getCriticality().name(), 1L, Long::sum);
+                    assetsByProvider.merge(a.getCloudProvider().name(), 1L, Long::sum);
+                }
+            }
+        }
+        result.put("assetsByCriticality", assetsByCriticality);
+        result.put("assetsByProvider", assetsByProvider);
+
+        // 3. Alerts & Vulnerabilities by Severity
+        Map<String, Long> alertsBySeverity = new LinkedHashMap<>();
+        alertsBySeverity.put("CRITICAL", 0L);
+        alertsBySeverity.put("HIGH", 0L);
+        alertsBySeverity.put("MEDIUM", 0L);
+        alertsBySeverity.put("LOW", 0L);
+        if (alertRepository != null) {
+            for (Object[] row : alertRepository.countActiveGroupedBySeverity()) {
+                alertsBySeverity.put((String) row[0], ((Number) row[1]).longValue());
+            }
+        }
+        result.put("alertsBySeverity", alertsBySeverity);
+
+        Map<String, Long> vulnsBySeverity = new LinkedHashMap<>();
+        long distinctPackages = 0;
+        if (findingRepository != null) {
+            String active = VulnerabilityScannerService.STATUS_POTENTIALLY_VULNERABLE;
+            vulnsBySeverity.put("CRITICAL", findingRepository.countBySeverityAndStatus("CRITICAL", active));
+            vulnsBySeverity.put("HIGH", findingRepository.countBySeverityAndStatus("HIGH", active));
+            vulnsBySeverity.put("MEDIUM", findingRepository.countBySeverityAndStatus("MEDIUM", active));
+            vulnsBySeverity.put("LOW", findingRepository.countBySeverityAndStatus("LOW", active));
+            distinctPackages = findingRepository.countDistinctVulnerableAssetPackages();
+        }
+        result.put("vulnsBySeverity", vulnsBySeverity);
+        result.put("distinctVulnerablePackages", distinctPackages);
+
+        // 4. Organization Risk Index & History Trend
+        if (riskScoringService != null) {
+            result.put("riskSummary", riskScoringService.calculateOrganizationSummary());
+        }
+        if (riskScoreHistoryRepository != null) {
+            var hist = riskScoreHistoryRepository.findByEntityTypeAndEntityIdOrderByRecordedAtAsc("ORG", "GLOBAL");
+            List<Map<String, Object>> trendPoints = new ArrayList<>();
+            DateTimeFormatter fmt = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneOffset.UTC);
+            int startIdx = Math.max(0, hist.size() - 20);
+            for (int i = startIdx; i < hist.size(); i++) {
+                var h = hist.get(i);
+                trendPoints.add(Map.of(
+                        "time", fmt.format(h.getRecordedAt()),
+                        "score", h.getScore()
+                ));
+            }
+            result.put("riskTrend", trendPoints);
+        }
+
+        // 5. Hourly Event Volume (normal vs anomalous/blocked) by event_timestamp
+        if (securityEventRepository != null) {
+            Instant past24h = Instant.now().minusSeconds(86400);
+            List<SecurityEvent> recentEvents = securityEventRepository.findByEventTimestampAfterOrderByEventTimestampAsc(past24h);
+            DateTimeFormatter hourFmt = DateTimeFormatter.ofPattern("HH:00").withZone(ZoneOffset.UTC);
+            Instant nowHour = Instant.now().truncatedTo(ChronoUnit.HOURS);
+            Map<String, long[]> buckets = new LinkedHashMap<>();
+            for (int i = 23; i >= 0; i--) {
+                buckets.put(hourFmt.format(nowHour.minus(i, ChronoUnit.HOURS)), new long[]{0L, 0L});
+            }
+            for (SecurityEvent ev : recentEvents) {
+                String k = hourFmt.format(ev.getEventTimestamp().truncatedTo(ChronoUnit.HOURS));
+                long[] b = buckets.get(k);
+                if (b != null) {
+                    boolean anom = ev.isBlockedSource()
+                            || "HIGH".equalsIgnoreCase(ev.getSeverity())
+                            || "CRITICAL".equalsIgnoreCase(ev.getSeverity())
+                            || "AUTH_LOGIN_FAILED".equalsIgnoreCase(ev.getEventType())
+                            || "PRIVILEGE_ELEVATION".equalsIgnoreCase(ev.getEventType());
+                    b[anom ? 1 : 0]++;
+                }
+            }
+            List<Map<String, Object>> hourlyEvents = new ArrayList<>();
+            for (Map.Entry<String, long[]> entry : buckets.entrySet()) {
+                hourlyEvents.add(Map.of("hour", entry.getKey(), "normal", entry.getValue()[0], "anomalous", entry.getValue()[1]));
+            }
+            result.put("hourlyEvents", hourlyEvents);
+        }
+
+        return result;
     }
 }

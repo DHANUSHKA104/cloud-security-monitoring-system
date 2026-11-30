@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useIncident, useIncidentTimeline } from '@/features/incidents';
@@ -6,6 +6,7 @@ import { PriorityBadge, StatusBadge, SlaTimer } from '@/features/incidents';
 import { PlaybookChecklist } from '@/features/playbooks/components/PlaybookChecklist';
 import { formatDateTime } from '@/utils/formatters/dateFormatter';
 import { ROUTES } from '@/constants/routes.constants';
+import { FileText, Download, ShieldAlert } from 'lucide-react';
 
 export const IncidentDetails: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -13,6 +14,34 @@ export const IncidentDetails: React.FC = () => {
   const { data: rawIncident, isLoading } = useIncident(id || '');
   const incident = (rawIncident as any)?.incident || rawIncident;
   const { data: timeline, refetch: refetchTimeline } = useIncidentTimeline(id || '');
+  const [downloading, setDownloading] = useState(false);
+
+  const handleDownload = async (format: 'pdf' | 'csv') => {
+    if (!incident) return;
+    setDownloading(true);
+    try {
+      const token = localStorage.getItem('access_token') || '';
+      const response = await fetch(`/api/reports/incident/${incident.id}/${format}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!response.ok) throw new Error('Download failed');
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `incident-${incident.code}-dossier.${format}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (e) {
+      console.error(`Failed to download ${format} report:`, e);
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -32,16 +61,77 @@ export const IncidentDetails: React.FC = () => {
 
   const canExecutePlaybook = user?.role === 'ANALYST' || user?.role === 'ADMIN';
 
+  // Circular SLA Countdown calculations
+  const totalSlaSeconds = 3600; // default 60m SLA window
+  const remainingSeconds = Math.max(incident.timeRemainingSeconds ?? 0, 0);
+  const slaPct = Math.min(Math.max((remainingSeconds / totalSlaSeconds) * 100, 0), 100);
+  const ringRadius = 20;
+  const circumference = 2 * Math.PI * ringRadius;
+  const strokeDashoffset = circumference - (slaPct / 100) * circumference;
+  const ringColor = remainingSeconds < 600 ? '#ef4444' : remainingSeconds < 1800 ? '#f59e0b' : '#10b981';
+
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <Link to={ROUTES.INCIDENTS} className="text-xs text-purple-400 hover:underline">
           &larr; Back to Incidents
         </Link>
-        <SlaTimer
-          timeRemainingSeconds={incident.timeRemainingSeconds}
-          slaState={incident.slaState}
-        />
+        
+        <div className="flex items-center gap-3">
+          {/* Circular SLA Countdown Ring */}
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gray-900 border border-gray-800">
+            <div className="relative w-10 h-10 flex items-center justify-center">
+              <svg className="w-full h-full transform -rotate-90">
+                <circle cx="20" cy="20" r={ringRadius} stroke="#1f2937" strokeWidth="3" fill="transparent" />
+                <circle
+                  cx="20"
+                  cy="20"
+                  r={ringRadius}
+                  stroke={ringColor}
+                  strokeWidth="3"
+                  strokeDasharray={circumference}
+                  strokeDashoffset={strokeDashoffset}
+                  strokeLinecap="round"
+                  fill="transparent"
+                  className="transition-all duration-700"
+                />
+              </svg>
+              <span className="absolute text-[9px] font-mono font-bold text-gray-200">
+                {Math.round(remainingSeconds / 60)}m
+              </span>
+            </div>
+            <div>
+              <div className="text-[10px] text-gray-500 uppercase font-semibold">SLA Window</div>
+              <div className="text-xs font-mono font-bold text-gray-200">
+                {remainingSeconds > 0 ? `${Math.floor(remainingSeconds / 60)}m left` : 'BREACHED'}
+              </div>
+            </div>
+          </div>
+
+          {user?.role !== 'VIEWER' && (
+            <>
+              <button
+                onClick={() => handleDownload('pdf')}
+                disabled={downloading}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-950/60 hover:bg-purple-900/60 text-purple-300 border border-purple-800/40 text-xs font-semibold transition-colors disabled:opacity-50"
+                title="Export OpenPDF Dossier"
+              >
+                <FileText className="w-3.5 h-3.5 text-purple-400" />
+                PDF Dossier
+              </button>
+
+              <button
+                onClick={() => handleDownload('csv')}
+                disabled={downloading}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-900 hover:bg-gray-800 text-gray-300 border border-gray-800 text-xs font-semibold transition-colors disabled:opacity-50"
+                title="Export CSV"
+              >
+                <Download className="w-3.5 h-3.5 text-gray-400" />
+                CSV
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       <div className="p-6 rounded-lg bg-gray-900 border border-gray-800 space-y-4">

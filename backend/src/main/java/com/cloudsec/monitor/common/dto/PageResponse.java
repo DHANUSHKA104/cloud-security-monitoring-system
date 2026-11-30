@@ -31,6 +31,16 @@ public class PageResponse<T> {
         );
     }
 
+    public static <T> PageResponse<T> of(Page<?> page, List<T> content) {
+        return new PageResponse<>(
+                content,
+                page.getNumber(),
+                page.getSize(),
+                page.getTotalElements(),
+                page.getTotalPages()
+        );
+    }
+
     public List<T> getContent() {
         return content;
     }

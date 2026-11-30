@@ -1,12 +1,17 @@
 package com.cloudsec.monitor.auth;
 
 import com.cloudsec.monitor.auth.dto.*;
+import com.cloudsec.monitor.blocklist.IpBlocklistFilter;
+import com.cloudsec.monitor.blocklist.IpBlocklistService;
 import com.cloudsec.monitor.common.exception.ApiException;
 import com.cloudsec.monitor.common.exception.ErrorCode;
+import com.cloudsec.monitor.event.EventIngestionService;
 import com.cloudsec.monitor.security.JwtService;
 import com.cloudsec.monitor.user.Role;
 import com.cloudsec.monitor.user.User;
 import com.cloudsec.monitor.user.UserRepository;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -31,17 +36,24 @@ public class AuthService {
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
     private final MfaService mfaService;
+    private final EventIngestionService eventIngestionService;
+    private final ObjectProvider<HttpServletRequest> requestProvider;
+    private final ObjectProvider<IpBlocklistFilter> ipBlocklistFilterProvider;
     private final long accessExpirationMinutes;
 
     // Cache for short-lived MFA pending sessions: mfaToken -> userId
     private final ConcurrentHashMap<String, MfaPendingSession> mfaPendingSessions = new ConcurrentHashMap<>();
 
+    @org.springframework.beans.factory.annotation.Autowired
     public AuthService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
             RefreshTokenService refreshTokenService,
             MfaService mfaService,
+            EventIngestionService eventIngestionService,
+            ObjectProvider<HttpServletRequest> requestProvider,
+            ObjectProvider<IpBlocklistFilter> ipBlocklistFilterProvider,
             @Value("${app.jwt.access-token-expiration-minutes:15}") long accessExpirationMinutes
     ) {
         this.userRepository = userRepository;
@@ -49,7 +61,48 @@ public class AuthService {
         this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
         this.mfaService = mfaService;
+        this.eventIngestionService = eventIngestionService;
+        this.requestProvider = requestProvider;
+        this.ipBlocklistFilterProvider = ipBlocklistFilterProvider;
         this.accessExpirationMinutes = accessExpirationMinutes;
+    }
+
+    public AuthService(
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService,
+            RefreshTokenService refreshTokenService,
+            MfaService mfaService,
+            long accessExpirationMinutes
+    ) {
+        this(userRepository, passwordEncoder, jwtService, refreshTokenService, mfaService, null, null, null, accessExpirationMinutes);
+    }
+
+    private void recordAuthEvent(String eventType, String severity, String username, String details) {
+        if (eventIngestionService == null) {
+            return;
+        }
+        try {
+            String clientIp = "127.0.0.1";
+            if (requestProvider != null) {
+                HttpServletRequest req = requestProvider.getIfAvailable();
+                if (req != null) {
+                    IpBlocklistFilter filter = ipBlocklistFilterProvider != null ? ipBlocklistFilterProvider.getIfAvailable() : null;
+                    clientIp = filter != null
+                            ? filter.resolveClientIp(req)
+                            : IpBlocklistService.normalizeIp(req.getRemoteAddr());
+                }
+            }
+            eventIngestionService.recordInternalEvent(
+                    eventType,
+                    severity,
+                    clientIp,
+                    username,
+                    "cloudsec-auth",
+                    details
+            );
+        } catch (Exception ignored) {
+        }
     }
 
     @Transactional
@@ -121,6 +174,7 @@ public class AuthService {
 
         if (userOpt.isEmpty()) {
             passwordEncoder.matches(request.getPassword() != null ? request.getPassword() : "", DUMMY_HASH);
+            recordAuthEvent("AUTH_LOGIN_FAILED", "MEDIUM", identifier, "{\"reason\": \"user_not_found\"}");
             throw new ApiException(ErrorCode.UNAUTHENTICATED, "Invalid name/email or password");
         }
 
@@ -151,11 +205,13 @@ public class AuthService {
             if (newFailedCount >= MAX_FAILED_ATTEMPTS) {
                 user.setLockedUntil(Instant.now().plus(LOCKOUT_MINUTES, ChronoUnit.MINUTES));
                 userRepository.saveAndFlush(user);
+                recordAuthEvent("AUTH_ACCOUNT_LOCKED", "HIGH", identifier, "{\"reason\": \"max_failed_attempts_exceeded\"}");
                 throw new ApiException(ErrorCode.ACCOUNT_LOCKED,
                         "Account locked, try again in " + LOCKOUT_MINUTES + " minutes.");
             }
 
             userRepository.saveAndFlush(user);
+            recordAuthEvent("AUTH_LOGIN_FAILED", "MEDIUM", identifier, "{\"reason\": \"bad_credentials\", \"failedCount\": " + newFailedCount + "}");
             throw new ApiException(ErrorCode.UNAUTHENTICATED, "Invalid name/email or password");
         }
 
@@ -163,6 +219,7 @@ public class AuthService {
         user.setFailedLoginCount(0);
         user.setLockedUntil(null);
         userRepository.save(user);
+        recordAuthEvent("AUTH_LOGIN_SUCCESS", "INFO", user.getEmail(), "{\"userId\": \"" + user.getId() + "\"}");
 
         // Check if MFA is enabled
         if (user.isMfaEnabled() && user.getMfaSecret() != null) {
