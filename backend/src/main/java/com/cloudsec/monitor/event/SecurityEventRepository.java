@@ -15,24 +15,24 @@ import java.util.UUID;
 public interface SecurityEventRepository extends JpaRepository<SecurityEvent, UUID> {
 
     @Query(value = "SELECT * FROM security_events e WHERE " +
-            "(:eventType IS NULL OR e.event_type = :eventType) AND " +
-            "(:sourceIp IS NULL OR e.source_ip = :sourceIp) AND " +
-            "(:username IS NULL OR LOWER(e.username) = LOWER(:username)) AND " +
-            "(:hostName IS NULL OR LOWER(e.host_name) = LOWER(:hostName)) AND " +
-            "(:severity IS NULL OR e.severity = :severity) AND " +
-            "(:startTime IS NULL OR e.event_timestamp >= :startTime) AND " +
-            "(:endTime IS NULL OR e.event_timestamp <= :endTime) AND " +
-            "(:q IS NULL OR e.username ILIKE :qPattern OR e.host_name ILIKE :qPattern OR e.source_ip ILIKE :qPattern OR CAST(e.raw_payload AS TEXT) ILIKE :qPattern) " +
+            "(CAST(:eventType AS varchar) IS NULL OR e.event_type = CAST(:eventType AS varchar)) AND " +
+            "(CAST(:sourceIp AS varchar) IS NULL OR e.source_ip = CAST(:sourceIp AS varchar)) AND " +
+            "(CAST(:username AS varchar) IS NULL OR LOWER(e.username) = LOWER(CAST(:username AS varchar))) AND " +
+            "(CAST(:hostName AS varchar) IS NULL OR LOWER(e.host_name) = LOWER(CAST(:hostName AS varchar))) AND " +
+            "(CAST(:severity AS varchar) IS NULL OR e.severity = CAST(:severity AS varchar)) AND " +
+            "(CAST(:startTime AS timestamptz) IS NULL OR e.event_timestamp >= CAST(:startTime AS timestamptz)) AND " +
+            "(CAST(:endTime AS timestamptz) IS NULL OR e.event_timestamp <= CAST(:endTime AS timestamptz)) AND " +
+            "(CAST(:q AS varchar) IS NULL OR e.username ILIKE CAST(:qPattern AS varchar) OR e.host_name ILIKE CAST(:qPattern AS varchar) OR e.source_ip ILIKE CAST(:qPattern AS varchar) OR CAST(e.raw_payload AS TEXT) ILIKE CAST(:qPattern AS varchar)) " +
             "ORDER BY e.event_timestamp DESC",
             countQuery = "SELECT COUNT(*) FROM security_events e WHERE " +
-                    "(:eventType IS NULL OR e.event_type = :eventType) AND " +
-                    "(:sourceIp IS NULL OR e.source_ip = :sourceIp) AND " +
-                    "(:username IS NULL OR LOWER(e.username) = LOWER(:username)) AND " +
-                    "(:hostName IS NULL OR LOWER(e.host_name) = LOWER(:hostName)) AND " +
-                    "(:severity IS NULL OR e.severity = :severity) AND " +
-                    "(:startTime IS NULL OR e.event_timestamp >= :startTime) AND " +
-                    "(:endTime IS NULL OR e.event_timestamp <= :endTime) AND " +
-                    "(:q IS NULL OR e.username ILIKE :qPattern OR e.host_name ILIKE :qPattern OR e.source_ip ILIKE :qPattern OR CAST(e.raw_payload AS TEXT) ILIKE :qPattern)",
+                    "(CAST(:eventType AS varchar) IS NULL OR e.event_type = CAST(:eventType AS varchar)) AND " +
+                    "(CAST(:sourceIp AS varchar) IS NULL OR e.source_ip = CAST(:sourceIp AS varchar)) AND " +
+                    "(CAST(:username AS varchar) IS NULL OR LOWER(e.username) = LOWER(CAST(:username AS varchar))) AND " +
+                    "(CAST(:hostName AS varchar) IS NULL OR LOWER(e.host_name) = LOWER(CAST(:hostName AS varchar))) AND " +
+                    "(CAST(:severity AS varchar) IS NULL OR e.severity = CAST(:severity AS varchar)) AND " +
+                    "(CAST(:startTime AS timestamptz) IS NULL OR e.event_timestamp >= CAST(:startTime AS timestamptz)) AND " +
+                    "(CAST(:endTime AS timestamptz) IS NULL OR e.event_timestamp <= CAST(:endTime AS timestamptz)) AND " +
+                    "(CAST(:q AS varchar) IS NULL OR e.username ILIKE CAST(:qPattern AS varchar) OR e.host_name ILIKE CAST(:qPattern AS varchar) OR e.source_ip ILIKE CAST(:qPattern AS varchar) OR CAST(e.raw_payload AS TEXT) ILIKE CAST(:qPattern AS varchar))",
             nativeQuery = true)
     Page<SecurityEvent> searchEventsSafe(
             @Param("eventType") String eventType,

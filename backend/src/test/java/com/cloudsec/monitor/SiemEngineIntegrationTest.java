@@ -173,8 +173,15 @@ public class SiemEngineIntegrationTest {
         assertEquals((byte) 0xBB, csvBytes[1]);
         assertEquals((byte) 0xBF, csvBytes[2]);
 
-        // 5. RoleHierarchy check: ADMIN can access ANALYST-scoped endpoints (e.g. resolving alert / creating incident / reading user risk)
+        // 5. RoleHierarchy check: ADMIN can access ANALYST-scoped endpoints (e.g. reading user risk) and Log Explorer search
         mockMvc.perform(get("/api/risk/users/" + viewerUser.getId())
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/events?page=0&size=20")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray());
+        mockMvc.perform(get("/api/events?q=Failed&severity=MEDIUM")
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk());
     }
