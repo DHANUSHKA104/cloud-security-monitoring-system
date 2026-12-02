@@ -6,7 +6,8 @@ import { PriorityBadge, StatusBadge, SlaTimer } from '@/features/incidents';
 import { PlaybookChecklist } from '@/features/playbooks/components/PlaybookChecklist';
 import { formatDateTime } from '@/utils/formatters/dateFormatter';
 import { ROUTES } from '@/constants/routes.constants';
-import { FileText, Download, ShieldAlert } from 'lucide-react';
+import { rawAxiosInstance } from '@/lib/axios';
+import { FileText, Download } from 'lucide-react';
 
 export const IncidentDetails: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -20,18 +21,19 @@ export const IncidentDetails: React.FC = () => {
     if (!incident) return;
     setDownloading(true);
     try {
-      const token = localStorage.getItem('access_token') || '';
-      const response = await fetch(`/api/reports/incident/${incident.id}/${format}`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+      const response = await rawAxiosInstance.get(
+        `/api/reports/incident/${incident.id}/${format}`,
+        { responseType: 'blob' }
+      );
+      const blob = new Blob([response.data], {
+        type: format === 'pdf' ? 'application/pdf' : 'text/csv;charset=utf-8',
       });
-      if (!response.ok) throw new Error('Download failed');
-      const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `incident-${incident.code}-dossier.${format}`;
+      a.download = format === 'pdf'
+        ? `incident-${incident.code}-dossier.pdf`
+        : `incident-${incident.code}.csv`;
       document.body.appendChild(a);
       a.click();
       a.remove();
