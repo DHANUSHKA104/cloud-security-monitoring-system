@@ -88,10 +88,16 @@ public class DevDataInitializer implements CommandLineRunner {
         skillRepository.findByName("auth-forensics").ifPresent(s -> userSkillRepository.save(new UserSkill(bob, s, 2)));
         skillRepository.findByName("log-analysis").ifPresent(s -> userSkillRepository.save(new UserSkill(bob, s, 2)));
 
-        // 5. Scheduled Active Shift for Alice (on shift right now)
-        Instant now = Instant.now();
-        shiftRepository.save(new Shift(alice, now.minus(Duration.ofHours(2)), now.plus(Duration.ofHours(6)), admin.getId()));
-        shiftRepository.save(new Shift(bob, now.plus(Duration.ofHours(6)), now.plus(Duration.ofHours(14)), admin.getId()));
+        // 5. Scheduled 24h UTC Shift Coverage for Alice and Bob (30-day rolling shifts)
+        Instant dayStart = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.DAYS).minus(Duration.ofDays(1));
+        for (int d = 0; d < 32; d++) {
+            Instant d0 = dayStart.plus(Duration.ofDays(d));
+            shiftRepository.save(new Shift(alice, d0, d0.plus(Duration.ofHours(12)), admin.getId()));
+            shiftRepository.save(new Shift(alice, d0.plus(Duration.ofHours(12)), d0.plus(Duration.ofHours(24)), admin.getId()));
+            Instant b0 = d0.plus(Duration.ofHours(4));
+            shiftRepository.save(new Shift(bob, b0, b0.plus(Duration.ofHours(12)), admin.getId()));
+            shiftRepository.save(new Shift(bob, b0.plus(Duration.ofHours(12)), b0.plus(Duration.ofHours(24)), admin.getId()));
+        }
 
         log.info("Development seed completed successfully. Admin login ready: admin@cloudsec.local");
     }

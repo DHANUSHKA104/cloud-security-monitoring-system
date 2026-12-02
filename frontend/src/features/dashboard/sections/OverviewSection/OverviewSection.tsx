@@ -38,7 +38,11 @@ export const OverviewSection: React.FC<OverviewSectionProps> = ({ summary }) => 
         <StatsCard
           label="MTTR (30 Days)"
           value={`${(summary?.mttrMinutes ?? 0).toFixed(0)}m`}
-          subtext="Mean time to resolve"
+          subtext={
+            summary?.mttaMinutes !== undefined
+              ? `Mean resolve · Ack: ${summary.mttaMinutes.toFixed(1)}m`
+              : 'Mean time to resolve'
+          }
           tone="default"
         />
         <ThreatGauge

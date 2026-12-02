@@ -102,6 +102,13 @@
             <version>1.3.40</version>
         </dependency>
 
+        <!-- OSHI: host CPU, memory, and disk telemetry -->
+        <dependency>
+            <groupId>com.github.oshi</groupId>
+            <artifactId>oshi-core</artifactId>
+            <version>6.6.5</version>
+        </dependency>
+
         <!-- Testing -->
         <dependency>
             <groupId>org.testcontainers</groupId>

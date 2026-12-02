@@ -132,6 +132,7 @@ export interface DashboardSummary {
   threatLevel: ThreatLevel;
   slaCompliancePct: number;
   mttrMinutes: number;
+  mttaMinutes?: number;
   atRiskCount: number;
   breachedCount: number;
   totalAssets?: number;

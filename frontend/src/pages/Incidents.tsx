@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { IncidentBoard, IncidentForm, IncidentItem } from '@/features/incidents';
 import { Button } from '@/components/ui/Button';
@@ -19,6 +19,7 @@ export const Incidents: React.FC = () => {
   const [incidents, setIncidents] = useState<IncidentItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const hasLoadedRef = useRef(false);
 
   // Filters initialized from URL query params
   const [search, setSearch] = useState(searchParams.get('q') || '');
@@ -48,9 +49,11 @@ export const Incidents: React.FC = () => {
 
   const hasActiveFilters = Boolean(search || priorityFilter || categoryFilter || slaStateFilter);
 
-  const fetchIncidents = useCallback(async () => {
+  const fetchIncidents = useCallback(async (isBackgroundPoll = false) => {
     try {
-      setLoading(true);
+      if (!isBackgroundPoll && !hasLoadedRef.current) {
+        setLoading(true);
+      }
       setError(null);
 
       const params = new URLSearchParams();
@@ -62,6 +65,7 @@ export const Incidents: React.FC = () => {
 
       const res = await apiClient.get<PageResponse<IncidentItem>>(`/api/incidents?${params.toString()}`);
       setIncidents(res.content || []);
+      hasLoadedRef.current = true;
     } catch (err: unknown) {
       const apiErr = err as { message?: string };
       setError(apiErr.message || 'Failed to load incidents');
@@ -71,8 +75,12 @@ export const Incidents: React.FC = () => {
   }, [search, priorityFilter, categoryFilter, slaStateFilter]);
 
   useEffect(() => {
-    fetchIncidents();
-    const interval = setInterval(fetchIncidents, 4000);
+    fetchIncidents(false);
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchIncidents(true);
+      }
+    }, 4000);
     return () => clearInterval(interval);
   }, [fetchIncidents]);
 

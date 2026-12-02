@@ -72,12 +72,14 @@ class DashboardServiceTest {
         incP1.setPriority(IncidentPriority.P1);
         incP1.setStatus(IncidentStatus.OPEN);
         incP1.setCreatedAt(now.minus(Duration.ofMinutes(10)));
+        incP1.setAcknowledgedAt(now.minus(Duration.ofMinutes(5))); // 5m MTTA
         incP1.setSlaDueAt(now.plus(Duration.ofMinutes(20))); // Remaining 20 min -> At Risk
 
         Incident incP2 = new Incident();
         incP2.setPriority(IncidentPriority.P2);
         incP2.setStatus(IncidentStatus.TRIAGED);
         incP2.setCreatedAt(now.minus(Duration.ofMinutes(30)));
+        incP2.setAcknowledgedAt(now.minus(Duration.ofMinutes(15))); // 15m MTTA
         incP2.setSlaDueAt(now.plus(Duration.ofMinutes(90))); // On track
 
         Incident incP3 = new Incident();
@@ -87,6 +89,7 @@ class DashboardServiceTest {
         incP3.setSlaDueAt(now.minus(Duration.ofMinutes(5))); // Breached
 
         when(incidentRepository.findByStatusNotIn(anyCollection())).thenReturn(List.of(incP1, incP2, incP3));
+        when(incidentRepository.findByCreatedAtAfter(any(Instant.class))).thenReturn(List.of(incP1, incP2, incP3));
 
         // Resolved incidents
         Incident resolved1 = new Incident();
@@ -116,6 +119,8 @@ class DashboardServiceTest {
         assertEquals(50.0, summary.getSlaCompliancePct());
         // MTTR: (20 + 80) / 2 = 50.0 minutes
         assertEquals(50.0, summary.getMttrMinutes());
+        // MTTA: (5 + 15) / 2 = 10.0 minutes
+        assertEquals(10.0, summary.getMttaMinutes());
         // At risk (incP1 has 20m <= 30m) = 1, Breached (incP3 is past SLA due) = 1
         assertEquals(1, summary.getAtRiskCount());
         assertEquals(1, summary.getBreachedCount());

@@ -72,6 +72,10 @@ public class SmartRoutingService {
             // Strictly check on-shift analysts for this team - DO NOT fall back to other teams silently
             activeShifts = shiftRepository.findActiveTeamShiftsOnNow(teamId, now);
             if (activeShifts.isEmpty()) {
+                List<User> teamOnCall = getTeamOnCallAnalysts(teamId);
+                if (!teamOnCall.isEmpty()) {
+                    return scoreOnCallAnalysts(teamOnCall, category, now);
+                }
                 // No coverage: assign to team lead (else Admin) with noCoverage=true
                 User fallbackAssignee = getTeamLeadOrAdmin(teamId);
                 String explanationJson = buildExplanationJson(fallbackAssignee != null ? fallbackAssignee.getId() : null, true, Collections.emptyList());
@@ -80,6 +84,10 @@ public class SmartRoutingService {
         } else {
             activeShifts = shiftRepository.findActiveShiftsOnNow(now);
             if (activeShifts.isEmpty()) {
+                List<User> globalOnCall = getActiveAnalysts();
+                if (!globalOnCall.isEmpty()) {
+                    return scoreOnCallAnalysts(globalOnCall, category, now);
+                }
                 User admin = getAdminUser();
                 String explanationJson = buildExplanationJson(admin != null ? admin.getId() : null, true, Collections.emptyList());
                 return new RoutingResult(admin, explanationJson, true);
@@ -120,6 +128,10 @@ public class SmartRoutingService {
         }
 
         if (candidates.isEmpty()) {
+            List<User> onCall = (teamId != null) ? getTeamOnCallAnalysts(teamId) : getActiveAnalysts();
+            if (!onCall.isEmpty()) {
+                return scoreOnCallAnalysts(onCall, category, now);
+            }
             User fallback = (teamId != null) ? getTeamLeadOrAdmin(teamId) : getAdminUser();
             String explanationJson = buildExplanationJson(fallback != null ? fallback.getId() : null, true, Collections.emptyList());
             return new RoutingResult(fallback, explanationJson, true);
@@ -134,6 +146,39 @@ public class SmartRoutingService {
 
         String explanationJson = buildExplanationJson(winner.getId(), false, candidates);
         return new RoutingResult(winner, explanationJson, false);
+    }
+
+    private RoutingResult scoreOnCallAnalysts(List<User> analysts, String category, Instant now) {
+        List<CandidateScore> candidates = new ArrayList<>();
+        for (User user : analysts) {
+            int skillScore = calculateSkillScore(user.getId(), category);
+            double weightedLoad = calculateCandidateLoad(user.getId());
+            int workloadScore = calculateWorkloadScore(weightedLoad);
+            int historyScore = calculateHistoryScore(user.getId(), category, now);
+            int runwayScore = 5; // On-call fallback baseline runway
+            int total = skillScore + workloadScore + historyScore + runwayScore;
+            candidates.add(new CandidateScore(user, skillScore, workloadScore, historyScore, runwayScore, total, weightedLoad));
+        }
+        candidates.sort(Comparator.comparingInt(CandidateScore::getTotal).reversed()
+                .thenComparingDouble(CandidateScore::getWeightedLoad));
+        User winner = candidates.get(0).getUser();
+        String explanationJson = buildExplanationJson(winner.getId(), false, candidates);
+        return new RoutingResult(winner, explanationJson, false);
+    }
+
+    private List<User> getActiveAnalysts() {
+        if (userRepository == null) return Collections.emptyList();
+        return userRepository.findByRole(Role.ANALYST).stream()
+                .filter(User::isActive)
+                .collect(Collectors.toList());
+    }
+
+    private List<User> getTeamOnCallAnalysts(UUID teamId) {
+        if (teamMemberRepository == null) return Collections.emptyList();
+        return teamMemberRepository.findByTeamId(teamId).stream()
+                .map(TeamMember::getUser)
+                .filter(u -> u != null && u.isActive() && u.getRole() == Role.ANALYST)
+                .collect(Collectors.toList());
     }
 
     private User getTeamLeadOrAdmin(UUID teamId) {

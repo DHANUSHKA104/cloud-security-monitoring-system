@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { playbookService } from '../services/playbookService';
 import { IncidentPlaybookStatus, StepExecutionDetail } from '../types/playbook.types';
 import { Button } from '@/components/ui/Button';
+import { useAuth } from '@/contexts/AuthContext';
 
 interface PlaybookChecklistProps {
   incidentId: string;
@@ -14,6 +15,7 @@ export const PlaybookChecklist: React.FC<PlaybookChecklistProps> = ({
   canExecute,
   onStepExecuted,
 }) => {
+  const { isAuthenticated } = useAuth();
   const [playbookData, setPlaybookData] = useState<IncidentPlaybookStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -22,18 +24,24 @@ export const PlaybookChecklist: React.FC<PlaybookChecklistProps> = ({
   const [expandedStepId, setExpandedStepId] = useState<string | null>(null);
 
   const fetchPlaybook = useCallback(async () => {
+    if (!isAuthenticated) {
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
       setError(null);
       const data = await playbookService.getIncidentPlaybook(incidentId);
       setPlaybookData(data);
     } catch (err: any) {
-      console.error('Failed to load incident playbook', err);
+      if (err?.response?.status !== 401) {
+        console.error('Failed to load incident playbook', err);
+      }
       setError(err?.response?.data?.message || 'No response playbook configured for this incident category');
     } finally {
       setLoading(false);
     }
-  }, [incidentId]);
+  }, [incidentId, isAuthenticated]);
 
   useEffect(() => {
     fetchPlaybook();

@@ -85,7 +85,7 @@ export const IncidentDrawer: React.FC<IncidentDrawerProps> = ({
   const fetchDetail = useCallback(async () => {
     if (!incidentId) return;
     try {
-      setLoading(true);
+      setLoading((prev) => prev || data?.incident?.id !== incidentId);
       setError(null);
       const res = await apiClient.get<IncidentDetailData>(`/api/incidents/${incidentId}`);
       setData(res);
@@ -95,13 +95,20 @@ export const IncidentDrawer: React.FC<IncidentDrawerProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [incidentId]);
+  }, [incidentId, data?.incident?.id]);
 
   useEffect(() => {
-    if (isOpen && incidentId) {
+    if (!isOpen) {
+      return;
+    }
+    if (incidentId) {
+      if (data?.incident?.id !== incidentId) {
+        setData(null);
+        setLoading(true);
+      }
       fetchDetail();
     }
-  }, [isOpen, incidentId, fetchDetail]);
+  }, [isOpen, incidentId, fetchDetail, data?.incident?.id]);
 
   const handleAddComment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -242,7 +249,7 @@ export const IncidentDrawer: React.FC<IncidentDrawerProps> = ({
         }
         maxWidth="xl"
       >
-        {loading ? (
+        {loading || (!error && !inc) ? (
           <div className="py-20 text-center text-xs text-gray-400">Loading incident dossier...</div>
         ) : error || !inc ? (
           <div className="p-4 bg-red-950/60 border border-red-800 text-red-300 text-xs rounded-md">

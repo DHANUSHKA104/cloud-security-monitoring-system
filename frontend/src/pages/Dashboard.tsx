@@ -24,6 +24,7 @@ import {
   useDashboardData,
 } from '@/features/dashboard';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useAuth } from '@/contexts/AuthContext';
 
 const STATUS_COLORS: Record<string, string> = {
   OPEN: '#ef4444',
@@ -55,10 +56,35 @@ const mapToChartArray = (record?: Record<string, number>) =>
     : [];
 
 export const Dashboard: React.FC = () => {
-  const { overview, summary, trends, workload, atRisk, insights, feed, isLoading, refetchAll } =
-    useDashboardData();
+  const {
+    overview,
+    summary,
+    trends,
+    workload,
+    atRisk,
+    insights,
+    feed,
+    systemMetrics,
+    collectSystemMetrics,
+    isCollectingMetrics,
+    isLoading,
+    refetchAll,
+  } = useDashboardData();
   const { theme } = useTheme();
+  const { user } = useAuth();
   const isLight = theme === 'light';
+  const canCollectMetrics = user?.role === 'ADMIN' || user?.role === 'ANALYST';
+
+  const hostChartData = systemMetrics
+    .slice()
+    .reverse()
+    .map((m) => ({
+      time: new Date(m.recordedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      cpu: m.cpuPercent,
+      ram: m.ramPercent,
+      disk: m.diskPercent,
+    }));
+  const latestMetric = systemMetrics[0];
 
   const incidentStatusData = mapToChartArray(overview?.incidentsByStatus);
   const assetProviderData = mapToChartArray(overview?.assetsByProvider);
@@ -246,6 +272,62 @@ export const Dashboard: React.FC = () => {
               </ResponsiveContainer>
             )}
           </div>
+        </div>
+      </div>
+
+      {/* Host Resource Telemetry (OSHI CPU / RAM / Disk) */}
+      <div className="p-4 rounded-lg bg-gray-900 border border-gray-800 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 className="text-sm font-semibold text-gray-200">Host Telemetry (CPU &amp; RAM)</h3>
+            <p className="text-[11px] text-gray-400">
+              {latestMetric
+                ? `${latestMetric.hostname} · CPU ${latestMetric.cpuPercent.toFixed(1)}% · RAM ${latestMetric.ramPercent.toFixed(1)}% · Disk ${latestMetric.diskPercent.toFixed(1)}%`
+                : 'Live OSHI host resource utilization sampled every 60s'}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            {latestMetric && (
+              <span
+                className={`px-2 py-0.5 rounded text-[11px] font-mono border ${
+                  latestMetric.status === 'HIGH_USAGE'
+                    ? 'bg-red-950/60 text-red-300 border-red-800/40'
+                    : 'bg-emerald-950/60 text-emerald-300 border-emerald-800/40'
+                }`}
+              >
+                {latestMetric.status}
+              </span>
+            )}
+            {canCollectMetrics && (
+              <button
+                type="button"
+                onClick={collectSystemMetrics}
+                disabled={isCollectingMetrics}
+                className="px-2.5 py-1 rounded text-xs font-medium bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/30 disabled:opacity-50"
+              >
+                {isCollectingMetrics ? 'Sampling...' : 'Sample Now'}
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="h-44 w-full">
+          {hostChartData.length === 0 ? (
+            <div className="h-full flex items-center justify-center text-xs text-gray-500">
+              Waiting for first OSHI host telemetry sample...
+            </div>
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={hostChartData} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={isLight ? '#e2e8f0' : '#1f2937'} vertical={false} />
+                <XAxis dataKey="time" stroke="#6b7280" fontSize={10} />
+                <YAxis domain={[0, 100]} stroke="#6b7280" fontSize={10} unit="%" />
+                <Tooltip contentStyle={tooltipStyle} />
+                <Legend wrapperStyle={{ fontSize: '11px' }} />
+                <Line type="monotone" dataKey="cpu" name="CPU %" stroke="#38bdf8" strokeWidth={2} dot={false} />
+                <Line type="monotone" dataKey="ram" name="RAM %" stroke="#a855f7" strokeWidth={2} dot={false} />
+              </LineChart>
+            </ResponsiveContainer>
+          )}
         </div>
       </div>
 

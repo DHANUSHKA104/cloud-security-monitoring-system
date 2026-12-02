@@ -80,4 +80,38 @@ class RbacAuthorizationTest {
                         .content(shiftJson))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void unauthenticated_CannotReadMonitoringHistory_Returns401Unauthorized() throws Exception {
+        mockMvc.perform(get("/api/monitoring/history")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(username = "viewer@cloudsec.local", roles = {"VIEWER"})
+    void viewer_CannotCollectMonitoring_Returns403_CanReadHistory_Returns200() throws Exception {
+        mockMvc.perform(post("/api/monitoring/collect")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/monitoring/history")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @WithMockUser(username = "analyst@cloudsec.local", roles = {"ANALYST"})
+    void analyst_CanCollectAndReadLatestMonitoring_Returns200() throws Exception {
+        mockMvc.perform(post("/api/monitoring/collect")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hostname").isNotEmpty());
+
+        mockMvc.perform(get("/api/monitoring/latest")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cpuPercent").exists())
+                .andExpect(jsonPath("$.ramPercent").exists());
+    }
 }

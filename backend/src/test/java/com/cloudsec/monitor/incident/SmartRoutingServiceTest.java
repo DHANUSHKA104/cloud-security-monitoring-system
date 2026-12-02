@@ -109,4 +109,26 @@ class SmartRoutingServiceTest {
         assertTrue(result.explanationJson().contains(alice.getFullName()));
         assertTrue(result.explanationJson().contains("\"total\":92")); // 40 + 30 + 12 + 10 = 92
     }
+
+    @Test
+    void routeIncident_WhenNoShiftScheduled_UsesOnCallAnalystFallback() {
+        when(shiftRepository.findActiveShiftsOnNow(any(Instant.class))).thenReturn(Collections.emptyList());
+        when(userRepository.findByRole(Role.ANALYST)).thenReturn(List.of(alice, bob));
+
+        Skill authSkill = new Skill("auth-forensics");
+        when(userSkillRepository.findByUserId(alice.getId())).thenReturn(List.of(new UserSkill(alice, authSkill, 3)));
+        when(userSkillRepository.findByUserId(bob.getId())).thenReturn(Collections.emptyList());
+        when(incidentRepository.countOpenIncidentsForUser(alice.getId())).thenReturn(0L);
+        when(incidentRepository.countOpenIncidentsForUser(bob.getId())).thenReturn(1L);
+        when(incidentRepository.countResolvedSinceByCategoryForUser(eq(alice.getId()), eq("AUTH_ATTACK"), any(Instant.class))).thenReturn(1L);
+        when(incidentRepository.countResolvedSinceByCategoryForUser(eq(bob.getId()), eq("AUTH_ATTACK"), any(Instant.class))).thenReturn(0L);
+
+        SmartRoutingService.RoutingResult result = smartRoutingService.routeIncident("AUTH_ATTACK", null);
+
+        assertFalse(result.noCoverage());
+        assertNotNull(result.winner());
+        assertEquals(alice.getId(), result.winner().getId());
+        assertTrue(result.explanationJson().contains(alice.getFullName()));
+        assertTrue(result.explanationJson().contains(bob.getFullName()));
+    }
 }

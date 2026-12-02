@@ -32,6 +32,21 @@ export interface UnifiedDashboardOverview {
   hourlyEvents?: { hour: string; normal: number; anomalous: number }[];
 }
 
+export interface SystemMetricSample {
+  id: string;
+  hostname: string;
+  cpuPercent: number;
+  ramPercent: number;
+  diskPercent: number;
+  diskDrive?: string;
+  totalRamBytes: number;
+  usedRamBytes: number;
+  totalDiskBytes: number;
+  usedDiskBytes: number;
+  status: string;
+  recordedAt: string;
+}
+
 export const dashboardService = {
   getOverview: () =>
     apiClient.get<UnifiedDashboardOverview>('/api/dashboard/overview'),
@@ -53,4 +68,10 @@ export const dashboardService = {
 
   getInsights: () =>
     apiClient.get<Insights>(API_ENDPOINTS.DASHBOARD.INSIGHTS),
+
+  getSystemMetricsHistory: (limit = 20) =>
+    apiClient.get<SystemMetricSample[]>(`/api/monitoring/history?limit=${limit}`),
+
+  collectSystemMetrics: () =>
+    apiClient.post<SystemMetricSample>('/api/monitoring/collect'),
 };
