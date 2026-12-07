@@ -3,6 +3,7 @@ export const ROUTES = {
   LOGIN: '/login',
   SIGNUP: '/signup',
   DASHBOARD: '/dashboard',
+  RISK: '/risk',
   INCIDENTS: '/incidents',
   INCIDENT_DETAILS: (id: string = ':id') => `/incidents/${id}`,
   ASSETS: '/assets',

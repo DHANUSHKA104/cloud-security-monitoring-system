@@ -72,6 +72,20 @@ export const API_ENDPOINTS = {
     INCIDENT_PLAYBOOK: (incidentId: string) => `/incidents/${incidentId}/playbook`,
     EXECUTE_STEP: (incidentId: string, stepId: string) => `/incidents/${incidentId}/playbook/steps/${stepId}/execute`,
   },
+  // Vulnerabilities
+  VULNERABILITIES: {
+    BASE: '/vulnerabilities',
+    BY_ID: (id: string) => `/vulnerabilities/${id}`,
+  },
+  // Compliance Gaps
+  COMPLIANCE_GAPS: {
+    BASE: '/compliance-gaps',
+    BY_ID: (id: string) => `/compliance-gaps/${id}`,
+  },
+  // Risk
+  RISK: {
+    ASSESSMENT: '/risk/assessment',
+  },
   // Simulation & Demo
   SIM: {
     INCIDENTS: '/sim/incidents',

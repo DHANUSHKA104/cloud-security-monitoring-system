@@ -1,4 +1,5 @@
 export * from './Dashboard';
+export * from './RiskAssessment';
 export * from './Login';
 export * from './SignUp';
 export * from './Profile';

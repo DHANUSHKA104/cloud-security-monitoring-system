@@ -41,6 +41,7 @@ export const IncidentDetails: React.FC = () => {
         <SlaTimer
           timeRemainingSeconds={incident.timeRemainingSeconds}
           slaState={incident.slaState}
+          status={incident.status}
         />
       </div>
 

@@ -262,6 +262,7 @@ export const IncidentDrawer: React.FC<IncidentDrawerProps> = ({
                 <SlaTimer
                   timeRemainingSeconds={inc.timeRemainingSeconds}
                   slaState={inc.slaState}
+                  status={inc.status}
                 />
                 {inc.assignmentExplanation && (
                   <Button

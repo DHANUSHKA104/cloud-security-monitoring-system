@@ -7,6 +7,7 @@ import { ProtectedRoute } from './ProtectedRoute';
 import { PublicRoute } from './PublicRoute';
 import {
   Dashboard,
+  RiskAssessmentPage,
   Login,
   SignUp,
   Profile,
@@ -57,6 +58,10 @@ export const routesConfig: RouteObject[] = [
           {
             path: ROUTES.DASHBOARD,
             element: <Dashboard />,
+          },
+          {
+            path: ROUTES.RISK,
+            element: <RiskAssessmentPage />,
           },
           {
             path: ROUTES.INCIDENTS,

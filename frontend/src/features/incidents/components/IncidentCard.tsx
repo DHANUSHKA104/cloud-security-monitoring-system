@@ -78,9 +78,9 @@ export const IncidentCard: React.FC<IncidentCardProps> = ({
       </div>
 
       {/* Bottom row: Assignee, SLA Timer, Why Analyst button */}
-      <div className="flex items-center justify-between pt-2 border-t border-gray-800/60 text-xs">
-        <div className="flex items-center gap-1.5 text-gray-300 truncate max-w-[120px]">
-          <span className="w-5 h-5 rounded-full bg-blue-950 border border-blue-800 text-[10px] flex items-center justify-center text-blue-300 font-bold">
+      <div className="flex items-center justify-between gap-2 pt-2 border-t border-gray-800/60 text-xs">
+        <div className="flex items-center gap-1.5 text-gray-300 min-w-0 flex-shrink truncate">
+          <span className="w-5 h-5 rounded-full bg-blue-950 border border-blue-800 text-[10px] flex items-center justify-center text-blue-300 font-bold flex-shrink-0">
             {incident.assignee ? incident.assignee.fullName.charAt(0) : '?'}
           </span>
           <span className="text-[11px] truncate">
@@ -88,7 +88,7 @@ export const IncidentCard: React.FC<IncidentCardProps> = ({
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 flex-shrink-0">
           {incident.assignmentExplanation && (
             <button
               type="button"
@@ -106,6 +106,7 @@ export const IncidentCard: React.FC<IncidentCardProps> = ({
           <SlaTimer
             timeRemainingSeconds={incident.timeRemainingSeconds}
             slaState={incident.slaState}
+            status={incident.status}
           />
         </div>
       </div>

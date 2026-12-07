@@ -194,3 +194,102 @@ export interface Insights {
   coverageGaps: CoverageGap[];
   resolutionStats: ResolutionStat[];
 }
+
+// ── Vulnerability ─────────────────────────────────────────────────────────────
+
+export type VulnerabilitySeverity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
+export type VulnerabilityStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED';
+
+export interface Vulnerability {
+  id: ID;
+  assetId: ID;
+  assetCode: string;
+  assetName: string;
+  cveId?: string;
+  title: string;
+  description?: string;
+  severity: VulnerabilitySeverity;
+  status: VulnerabilityStatus;
+  cvssScore?: number;
+  detectedAt: ISODateString;
+  resolvedAt?: ISODateString;
+  createdAt: ISODateString;
+  updatedAt: ISODateString;
+}
+
+export interface CreateVulnerabilityRequest {
+  assetId: ID;
+  cveId?: string;
+  title: string;
+  description?: string;
+  severity: VulnerabilitySeverity;
+  status?: VulnerabilityStatus;
+  cvssScore?: number;
+  detectedAt?: ISODateString;
+}
+
+export interface UpdateVulnerabilityRequest {
+  cveId?: string;
+  title?: string;
+  description?: string;
+  severity?: VulnerabilitySeverity;
+  status?: VulnerabilityStatus;
+  cvssScore?: number;
+  detectedAt?: ISODateString;
+}
+
+// ── Compliance Gap ────────────────────────────────────────────────────────────
+
+export type ComplianceSeverity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
+export type ComplianceStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED';
+
+export interface ComplianceGap {
+  id: ID;
+  assetId: ID;
+  assetCode: string;
+  assetName: string;
+  framework: string;
+  controlId: string;
+  description: string;
+  severity: ComplianceSeverity;
+  status: ComplianceStatus;
+  detectedAt: ISODateString;
+  resolvedAt?: ISODateString;
+  createdAt: ISODateString;
+  updatedAt: ISODateString;
+}
+
+export interface CreateComplianceGapRequest {
+  assetId: ID;
+  framework: string;
+  controlId: string;
+  description: string;
+  severity: ComplianceSeverity;
+  status?: ComplianceStatus;
+  detectedAt?: ISODateString;
+}
+
+export interface UpdateComplianceGapRequest {
+  framework?: string;
+  controlId?: string;
+  description?: string;
+  severity?: ComplianceSeverity;
+  status?: ComplianceStatus;
+  detectedAt?: ISODateString;
+}
+
+// ── Risk Assessment ───────────────────────────────────────────────────────────
+
+export type RiskCategory = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+
+export interface RiskAssessment {
+  provisionalScore: number;
+  category: RiskCategory;
+  vulnerabilityScore?: number;
+  incidentScore?: number;
+  assetCriticalityScore?: number;
+  complianceScore?: number;
+  assetFactorAvailable?: boolean;
+  coveragePercentage: number;
+  assessmentStatus: string;
+}
