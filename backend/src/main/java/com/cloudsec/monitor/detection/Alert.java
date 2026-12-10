@@ -28,6 +28,9 @@ public class Alert {
     @Column(nullable = false, length = 30)
     private String status = "NEW";
 
+    @Column(nullable = false, length = 50)
+    private String source = "AGENT";
+
     @Column(name = "source_ip", length = 50)
     private String sourceIp;
 
@@ -176,5 +179,13 @@ public class Alert {
 
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public String getSource() {
+        return source;
+    }
+
+    public void setSource(String source) {
+        this.source = (source != null && !source.isBlank()) ? source.trim().toUpperCase() : "AGENT";
     }
 }

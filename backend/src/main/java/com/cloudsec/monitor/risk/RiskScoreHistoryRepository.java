@@ -15,6 +15,8 @@ public interface RiskScoreHistoryRepository extends JpaRepository<RiskScoreHisto
 
     List<RiskScoreHistory> findTop30ByEntityTypeAndEntityIdOrderByRecordedAtDesc(String entityType, String entityId);
 
+    RiskScoreHistory findTop1ByEntityTypeAndEntityIdOrderByRecordedAtDesc(String entityType, String entityId);
+
     @Query("SELECT r FROM RiskScoreHistory r WHERE r.entityType = :entityType AND r.recordedAt >= :cutoff ORDER BY r.recordedAt ASC")
     List<RiskScoreHistory> findRecentHistory(@Param("entityType") String entityType, @Param("cutoff") Instant cutoff);
 }

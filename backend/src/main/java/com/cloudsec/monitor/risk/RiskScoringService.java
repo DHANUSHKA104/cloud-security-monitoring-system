@@ -130,7 +130,7 @@ public class RiskScoringService {
         double rawScore = (wCrit * critScore) + (wCve * cveScore) + (wAlerts * alertScore) + (wAnom * anomScore);
         int finalScore = (int) Math.round(Math.min(Math.max(rawScore, 0.0), 100.0));
 
-        historyRepository.save(new RiskScoreHistory("ASSET", assetId.toString(), finalScore));
+        saveHistoryIfChangedOrDue("ASSET", assetId.toString(), finalScore);
 
         Map<String, Object> breakdown = new LinkedHashMap<>();
         breakdown.put("assetId", assetId);
@@ -192,7 +192,7 @@ public class RiskScoringService {
         double rawScore = (wPriv * privScore) + (wFail * failScore) + (wAlerts * alertScore) + (wMfa * mfaScore);
         int finalScore = (int) Math.round(Math.min(Math.max(rawScore, 0.0), 100.0));
 
-        historyRepository.save(new RiskScoreHistory("USER", userId.toString(), finalScore));
+        saveHistoryIfChangedOrDue("USER", userId.toString(), finalScore);
 
         Map<String, Object> breakdown = new LinkedHashMap<>();
         breakdown.put("userId", userId);
@@ -210,6 +210,22 @@ public class RiskScoringService {
         return breakdown;
     }
 
+    public static String classifyThreatLevel(int score) {
+        if (score >= 75) return "CRITICAL";
+        if (score >= 50) return "HIGH";
+        if (score >= 25) return "ELEVATED";
+        return "LOW";
+    }
+
+    public static Map<String, Object> getThreatThresholds() {
+        Map<String, Object> thresholds = new LinkedHashMap<>();
+        thresholds.put("LOW", List.of(0, 24));
+        thresholds.put("ELEVATED", List.of(25, 49));
+        thresholds.put("HIGH", List.of(50, 74));
+        thresholds.put("CRITICAL", List.of(75, 100));
+        return thresholds;
+    }
+
     /**
      * Organization-wide Exposure Index: criticality-tier-weighted average of all active asset risk scores.
      */
@@ -217,7 +233,14 @@ public class RiskScoringService {
     public Map<String, Object> calculateOrganizationSummary() {
         List<Asset> activeAssets = assetRepository.findAll().stream().filter(Asset::isActive).toList();
         if (activeAssets.isEmpty()) {
-            return Map.of("threatIndex", 0, "formula", "Criticality-weighted average of active assets", "assetCount", 0);
+            Map<String, Object> empty = new LinkedHashMap<>();
+            empty.put("threatIndex", 0);
+            empty.put("threatLevel", classifyThreatLevel(0));
+            empty.put("thresholds", getThreatThresholds());
+            empty.put("formula", "Criticality-weighted average of active assets");
+            empty.put("assetCount", 0);
+            empty.put("topRiskAssets", List.of());
+            return empty;
         }
 
         double weightedSum = 0.0;
@@ -246,12 +269,52 @@ public class RiskScoringService {
         topAssets.sort((a, b) -> Integer.compare((Integer) b.get("score"), (Integer) a.get("score")));
         int orgIndex = totalWeight > 0 ? (int) Math.round(weightedSum / totalWeight) : 0;
 
-        return Map.of(
-                "threatIndex", orgIndex,
-                "formula", "Tier-weighted average across active assets (CRITICAL=4x, HIGH=3x, MEDIUM=2x, LOW=1x)",
-                "assetCount", activeAssets.size(),
-                "topRiskAssets", topAssets.stream().limit(5).toList()
-        );
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("threatIndex", orgIndex);
+        summary.put("threatLevel", classifyThreatLevel(orgIndex));
+        summary.put("thresholds", getThreatThresholds());
+        summary.put("formula", "Tier-weighted average across active assets (CRITICAL=4x, HIGH=3x, MEDIUM=2x, LOW=1x)");
+        summary.put("assetCount", activeAssets.size());
+        summary.put("topRiskAssets", topAssets.stream().limit(5).toList());
+        summary.put("topRiskUsers", computeTopRiskUsersReadOnly(5));
+        return summary;
+    }
+
+    private List<Map<String, Object>> computeTopRiskUsersReadOnly(int limit) {
+        List<User> activeUsers = userRepository.findAll().stream().filter(User::isActive).toList();
+        double wPriv = getWeight("user.weight.privilege", 0.35);
+        double wFail = getWeight("user.weight.failed_logins", 0.30);
+        double wAlerts = getWeight("user.weight.alerts", 0.25);
+        double wMfa = getWeight("user.weight.mfa_missing", 0.10);
+        Instant past24h = Instant.now().minusSeconds(86400);
+
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (User u : activeUsers) {
+            double privScore = switch (u.getRole()) {
+                case ADMIN -> 100.0;
+                case ANALYST -> 60.0;
+                case VIEWER -> 20.0;
+            };
+            long failedLogins = eventRepository.findByUsernameAndEventTypeAndWindow(u.getEmail(), "AUTH_LOGIN_FAILED", past24h).size();
+            double failScore = Math.min(failedLogins * 20.0, 100.0);
+            List<Alert> userAlerts = alertRepository.findByUsernameIgnoreCaseAndStatusNotIn(u.getEmail(), CLOSED_ALERT_STATUSES);
+            double alertScore = calculateAlertTerm(userAlerts);
+            double mfaScore = u.isMfaEnabled() ? 0.0 : 100.0;
+
+            double raw = (wPriv * privScore) + (wFail * failScore) + (wAlerts * alertScore) + (wMfa * mfaScore);
+            int score = (int) Math.round(Math.min(Math.max(raw, 0.0), 100.0));
+
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("userId", u.getId());
+            item.put("fullName", u.getFullName());
+            item.put("role", u.getRole().name());
+            item.put("score", score);
+            item.put("failedLogins24h", failedLogins);
+            item.put("mfaEnabled", u.isMfaEnabled());
+            rows.add(item);
+        }
+        rows.sort((a, b) -> Integer.compare((Integer) b.get("score"), (Integer) a.get("score")));
+        return rows.stream().limit(limit).toList();
     }
 
     private int computeAssetScoreReadOnly(Asset asset) {
@@ -289,10 +352,21 @@ public class RiskScoringService {
         try {
             Map<String, Object> summary = calculateOrganizationSummary();
             int orgScore = ((Number) summary.get("threatIndex")).intValue();
-            historyRepository.save(new RiskScoreHistory("ORG", "GLOBAL", orgScore));
+            saveHistoryIfChangedOrDue("ORG", "GLOBAL", orgScore);
         } catch (Exception e) {
             log.debug("Periodic risk snapshot skipped: {}", e.getMessage());
         }
+    }
+
+    private void saveHistoryIfChangedOrDue(String entityType, String entityId, int score) {
+        RiskScoreHistory latest = historyRepository.findTop1ByEntityTypeAndEntityIdOrderByRecordedAtDesc(entityType, entityId);
+        if (latest != null && latest.getRecordedAt() != null) {
+            long ageSeconds = java.time.Duration.between(latest.getRecordedAt(), Instant.now()).getSeconds();
+            if (ageSeconds < 290 && latest.getScore() == score) {
+                return;
+            }
+        }
+        historyRepository.save(new RiskScoreHistory(entityType, entityId, score));
     }
 
     @Transactional

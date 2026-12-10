@@ -94,6 +94,16 @@ public class IncidentController {
         return ResponseEntity.ok(incidentService.updateStatus(id, request, actor));
     }
 
+    @PostMapping("/{id}/acknowledge")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ANALYST')")
+    public ResponseEntity<IncidentResponse> acknowledgeIncident(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UserPrincipal currentUser
+    ) {
+        User actor = currentUser != null ? userRepository.findById(currentUser.getId()).orElse(null) : null;
+        return ResponseEntity.ok(incidentService.acknowledgeIncident(id, actor));
+    }
+
     @PostMapping("/{id}/assign")
     @PreAuthorize("hasAnyRole('ADMIN', 'ANALYST')")
     public ResponseEntity<IncidentResponse> assignIncident(

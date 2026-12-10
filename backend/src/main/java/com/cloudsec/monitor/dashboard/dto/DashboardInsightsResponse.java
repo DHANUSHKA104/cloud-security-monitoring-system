@@ -6,6 +6,8 @@ import java.util.List;
 public class DashboardInsightsResponse {
 
     private boolean available;
+    private String engineSource = "LOCAL_FALLBACK";
+    private String anomalyMetric = "Hourly incident rate (7-day baseline)";
     private List<VolumeAnomaly> volumeAnomalies = new ArrayList<>();
     private List<CoverageGap> coverageGaps = new ArrayList<>();
     private List<ResolutionStat> resolutionStats = new ArrayList<>();
@@ -30,6 +32,22 @@ public class DashboardInsightsResponse {
 
     public void setAvailable(boolean available) {
         this.available = available;
+    }
+
+    public String getEngineSource() {
+        return engineSource;
+    }
+
+    public void setEngineSource(String engineSource) {
+        this.engineSource = engineSource;
+    }
+
+    public String getAnomalyMetric() {
+        return anomalyMetric;
+    }
+
+    public void setAnomalyMetric(String anomalyMetric) {
+        this.anomalyMetric = anomalyMetric;
     }
 
     public List<VolumeAnomaly> getVolumeAnomalies() {

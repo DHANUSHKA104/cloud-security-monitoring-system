@@ -98,6 +98,9 @@ public class AlertService {
             if (sourceIp != null && existing.getSourceIp() == null) {
                 existing.setSourceIp(sourceIp);
             }
+            if ("SIMULATED".equalsIgnoreCase(resolveSource(evidenceEvents))) {
+                existing.setSource("SIMULATED");
+            }
 
             // Append bounded evidence (first 20 + latest 20 = max 40 rows per alert)
             attachBoundedEvidence(existing, evidenceEvents, rule.getName());
@@ -117,6 +120,7 @@ public class AlertService {
         alert.setTitle(rule.getName() + " on " + hostName);
         alert.setSeverity(rule.getSeverity());
         alert.setStatus("NEW");
+        alert.setSource(resolveSource(evidenceEvents));
         alert.setSourceIp(sourceIp);
         alert.setUsername(username);
         alert.setHostName(hostName);
@@ -157,8 +161,21 @@ public class AlertService {
                 // Escalate priority if sequence takeover fired on existing brute-force incident
                 if ("HIGH".equalsIgnoreCase(rule.getSeverity())
                         && linkedIncident.getPriority().ordinal() > IncidentPriority.P2.ordinal()) {
+                    IncidentPriority previousPriority = linkedIncident.getPriority();
                     linkedIncident.setPriority(IncidentPriority.P2);
-                    incidentRepository.save(linkedIncident);
+                    SlaPolicy p2Policy = slaPolicyService.getPolicyOrThrow(IncidentPriority.P2);
+                    Instant escalatedDue = Instant.now().plus(Duration.ofMinutes(p2Policy.getResolveMinutes()));
+                    if (linkedIncident.getSlaDueAt() == null || escalatedDue.isBefore(linkedIncident.getSlaDueAt())) {
+                        linkedIncident.setSlaDueAt(escalatedDue);
+                    }
+                    linkedIncident = incidentRepository.save(linkedIncident);
+                    incidentEventRepository.save(new IncidentEvent(
+                            linkedIncident,
+                            "INCIDENT_PRIORITY_ESCALATED",
+                            systemUser,
+                            String.format("{\"from\":\"%s\",\"to\":\"P2\",\"ruleCode\":\"%s\",\"slaMinutes\":%d}",
+                                    previousPriority.name(), rule.getCode(), p2Policy.getResolveMinutes())
+                    ));
                 }
 
                 // Trigger playbook automated actions via the linked incident's playbook
@@ -229,6 +246,19 @@ public class AlertService {
                 .orElse(null);
     }
 
+    private String resolveSource(List<SecurityEvent> events) {
+        if (events == null || events.isEmpty()) {
+            return "AGENT";
+        }
+        for (SecurityEvent ev : events) {
+            if ("SIMULATED".equalsIgnoreCase(ev.getSource())) {
+                return "SIMULATED";
+            }
+        }
+        String first = events.get(0).getSource();
+        return (first != null && !first.isBlank()) ? first.trim().toUpperCase() : "AGENT";
+    }
+
     private Incident createIncidentForAlert(Alert alert, DetectionRule rule, String attackerIp, User systemUser) {
         long nextSeq = incidentRepository.getNextIncidentCodeSeq();
         int currentYear = Year.now().getValue();
@@ -281,6 +311,15 @@ public class AlertService {
                 systemUser,
                 "{\"alertId\": \"" + alert.getId() + "\", \"ruleCode\": \"" + rule.getCode() + "\"}"
         ));
+
+        if (savedIncident.getAssignee() == null) {
+            incidentEventRepository.save(new IncidentEvent(
+                    savedIncident,
+                    "AUTO_ASSIGN_SKIPPED",
+                    systemUser,
+                    "{\"reason\": \"No active analysts scheduled or available; incident left unassigned.\"}"
+            ));
+        }
 
         // Execute automated response playbook steps (ACTION_AUTO_ASSIGN, ACTION_AUTO_BLOCK_IP)
         try {

@@ -18,6 +18,9 @@ import com.cloudsec.monitor.incident.dto.UpdateStatusRequest;
 import com.cloudsec.monitor.playbook.dto.ExecutePlaybookStepRequest;
 import com.cloudsec.monitor.playbook.dto.ExecutePlaybookStepResponse;
 import com.cloudsec.monitor.playbook.dto.IncidentPlaybookStatusResponse;
+import com.cloudsec.monitor.user.Role;
+import com.cloudsec.monitor.user.User;
+import com.cloudsec.monitor.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,16 +30,26 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.*;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import org.springframework.test.context.ActiveProfiles;
+
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("test")
 class GoldenPathIntegrationTest {
 
     @Autowired
     private TestRestTemplate restTemplate;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     @Value("${app.seed.dev-password}")
     private String adminSeedPassword;
@@ -44,6 +57,17 @@ class GoldenPathIntegrationTest {
     @BeforeEach
     void setupRestTemplate() {
         restTemplate.getRestTemplate().setRequestFactory(new JdkClientHttpRequestFactory());
+        userRepository.findByEmailIgnoreCase("admin@cloudsec.local").ifPresentOrElse(existing -> {
+            existing.setPasswordHash(passwordEncoder.encode(adminSeedPassword));
+            existing.setActive(true);
+            existing.setFailedLoginCount(0);
+            existing.setLockedUntil(null);
+            userRepository.saveAndFlush(existing);
+        }, () -> {
+            User admin = new User("admin@cloudsec.local", passwordEncoder.encode(adminSeedPassword), "SOC Admin", Role.ADMIN);
+            admin.setActive(true);
+            userRepository.saveAndFlush(admin);
+        });
     }
 
     @Test

@@ -59,7 +59,8 @@ public class DotenvEnvironmentPostProcessor implements EnvironmentPostProcessor,
                         }
                     }
                     if (!envMap.isEmpty()) {
-                        environment.getPropertySources().addFirst(new MapPropertySource("dotenvPropertySource", envMap));
+                        // Add after command-line args and OS environment so test/preflight overrides take precedence
+                        environment.getPropertySources().addLast(new MapPropertySource("dotenvPropertySource", envMap));
                         System.out.println("[DotenvEnvironmentPostProcessor] Successfully loaded " + envMap.size() + " properties from " + path.toAbsolutePath());
                         return;
                     }

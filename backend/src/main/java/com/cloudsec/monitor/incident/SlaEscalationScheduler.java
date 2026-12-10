@@ -140,13 +140,15 @@ public class SlaEscalationScheduler {
             }
             incidentRepository.save(incident);
 
-            incidentEventRepository.save(new IncidentEvent(
-                    incident,
-                    "ESCALATED",
-                    null,
-                    "{\"level\": 2, \"trigger\": \"AUTO_SLA_75_PERCENT\", \"reason\": \"Critical SLA threshold reached (" + Math.round(pctElapsed) + "% elapsed)\"}"
-            ));
-            log.info("Incident {} auto-escalated to Level 2 (Admin)", incident.getCode());
+            if (!hasEscalationLevelEvent(incident.getId(), 2)) {
+                incidentEventRepository.save(new IncidentEvent(
+                        incident,
+                        "ESCALATED",
+                        null,
+                        "{\"level\": 2, \"trigger\": \"AUTO_SLA_75_PERCENT\", \"reason\": \"Critical SLA threshold reached (" + Math.round(pctElapsed) + "% elapsed)\"}"
+                ));
+                log.info("Incident {} auto-escalated to Level 2 (Admin)", incident.getCode());
+            }
         } else if (pctElapsed >= policy.getFirstEscalationPct() && incident.getEscalationLevel() < 1 && incident.getAcknowledgedAt() == null) {
             incident.setEscalationLevel(1);
             if (incident.getTeam() != null) {
@@ -161,13 +163,31 @@ public class SlaEscalationScheduler {
             }
             incidentRepository.save(incident);
 
-            incidentEventRepository.save(new IncidentEvent(
-                    incident,
-                    "ESCALATED",
-                    null,
-                    "{\"level\": 1, \"trigger\": \"AUTO_SLA_25_PERCENT\", \"reason\": \"Unacknowledged incident SLA threshold reached (" + Math.round(pctElapsed) + "% elapsed)\"}"
-            ));
-            log.info("Incident {} auto-escalated to Level 1 (Team Lead)", incident.getCode());
+            if (!hasEscalationLevelEvent(incident.getId(), 1)) {
+                incidentEventRepository.save(new IncidentEvent(
+                        incident,
+                        "ESCALATED",
+                        null,
+                        "{\"level\": 1, \"trigger\": \"AUTO_SLA_25_PERCENT\", \"reason\": \"Unacknowledged incident SLA threshold reached (" + Math.round(pctElapsed) + "% elapsed)\"}"
+                ));
+                log.info("Incident {} auto-escalated to Level 1 (Team Lead)", incident.getCode());
+            }
         }
+    }
+
+    private boolean hasEscalationLevelEvent(java.util.UUID incidentId, int level) {
+        if (incidentId == null) return false;
+        List<IncidentEvent> events = incidentEventRepository.findByIncidentIdOrderByCreatedAtAsc(incidentId);
+        if (events == null) return false;
+        String token = "\"level\": " + level;
+        String compact = "\"level\":" + level;
+        for (IncidentEvent evt : events) {
+            if ("ESCALATED".equalsIgnoreCase(evt.getType()) && evt.getPayload() != null) {
+                if (evt.getPayload().contains(token) || evt.getPayload().contains(compact)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }

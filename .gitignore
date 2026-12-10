@@ -14,6 +14,7 @@ dead_letter.jsonl
 agent_spool/
 logs/
 cloudsec_demo_backup.dump
+backups/
 
 # Java & Maven
 target/

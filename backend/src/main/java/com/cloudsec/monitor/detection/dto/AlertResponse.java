@@ -19,6 +19,7 @@ public class AlertResponse {
     private String title;
     private String severity;
     private String status;
+    private String source;
     private String sourceIp;
     private String username;
     private String hostName;
@@ -92,6 +93,7 @@ public class AlertResponse {
         res.setTitle(alert.getTitle());
         res.setSeverity(alert.getSeverity());
         res.setStatus(alert.getStatus());
+        res.setSource(alert.getSource() != null ? alert.getSource() : "AGENT");
         res.setSourceIp(alert.getSourceIp());
         res.setUsername(alert.getUsername());
         res.setHostName(alert.getHostName());
@@ -250,5 +252,13 @@ public class AlertResponse {
 
     public void setEvidence(List<EvidenceItem> evidence) {
         this.evidence = evidence;
+    }
+
+    public String getSource() {
+        return source;
+    }
+
+    public void setSource(String source) {
+        this.source = source;
     }
 }

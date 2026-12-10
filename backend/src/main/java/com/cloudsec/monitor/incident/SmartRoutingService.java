@@ -76,8 +76,8 @@ public class SmartRoutingService {
                 if (!teamOnCall.isEmpty()) {
                     return scoreOnCallAnalysts(teamOnCall, category, now);
                 }
-                // No coverage: assign to team lead (else Admin) with noCoverage=true
-                User fallbackAssignee = getTeamLeadOrAdmin(teamId);
+                // No coverage: leave unassigned if no team lead/analyst exists rather than failing
+                User fallbackAssignee = getTeamLeadOnly(teamId);
                 String explanationJson = buildExplanationJson(fallbackAssignee != null ? fallbackAssignee.getId() : null, true, Collections.emptyList());
                 return new RoutingResult(fallbackAssignee, explanationJson, true);
             }
@@ -88,9 +88,8 @@ public class SmartRoutingService {
                 if (!globalOnCall.isEmpty()) {
                     return scoreOnCallAnalysts(globalOnCall, category, now);
                 }
-                User admin = getAdminUser();
-                String explanationJson = buildExplanationJson(admin != null ? admin.getId() : null, true, Collections.emptyList());
-                return new RoutingResult(admin, explanationJson, true);
+                String explanationJson = buildExplanationJson(null, true, Collections.emptyList());
+                return new RoutingResult(null, explanationJson, true);
             }
         }
 
@@ -132,9 +131,9 @@ public class SmartRoutingService {
             if (!onCall.isEmpty()) {
                 return scoreOnCallAnalysts(onCall, category, now);
             }
-            User fallback = (teamId != null) ? getTeamLeadOrAdmin(teamId) : getAdminUser();
-            String explanationJson = buildExplanationJson(fallback != null ? fallback.getId() : null, true, Collections.emptyList());
-            return new RoutingResult(fallback, explanationJson, true);
+            User fallback = (teamId != null) ? getTeamLeadOnly(teamId) : null;
+            String explanationJson = buildExplanationJson(fallback != null ? fallback.getId() : null, fallback == null, Collections.emptyList());
+            return new RoutingResult(fallback, explanationJson, fallback == null);
         }
 
         // Sort descending by total score, then tie-breaker: lower workload load
@@ -181,7 +180,7 @@ public class SmartRoutingService {
                 .collect(Collectors.toList());
     }
 
-    private User getTeamLeadOrAdmin(UUID teamId) {
+    private User getTeamLeadOnly(UUID teamId) {
         if (teamMemberRepository != null) {
             List<TeamMember> leads = teamMemberRepository.findTeamLeads(teamId);
             for (TeamMember m : leads) {
@@ -190,7 +189,7 @@ public class SmartRoutingService {
                 }
             }
         }
-        return getAdminUser();
+        return null;
     }
 
     private User getAdminUser() {

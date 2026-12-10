@@ -24,7 +24,9 @@ import com.cloudsec.monitor.incident.IncidentEventRepository;
 import com.cloudsec.monitor.incident.IncidentPriority;
 import com.cloudsec.monitor.incident.IncidentRepository;
 import com.cloudsec.monitor.incident.IncidentStatus;
+import com.cloudsec.monitor.incident.SlaState;
 import com.cloudsec.monitor.incident.dto.IncidentResponse;
+import com.cloudsec.monitor.risk.RiskScoreHistory;
 import com.cloudsec.monitor.shift.Shift;
 import com.cloudsec.monitor.shift.ShiftRepository;
 import com.cloudsec.monitor.user.Role;
@@ -126,84 +128,103 @@ public class DashboardService {
 
         List<Incident> openList = incidentRepository.findByStatusNotIn(CLOSED_STATUSES);
 
-        // Calculate threat score: P1=40, P2=20, P3=8, P4=2 (capped at 100)
-        double score = 0.0;
+        // Open incident priority load: P1=8, P2=4, P3=2, P4=1
+        double openIncidentLoad = 0.0;
         for (Incident inc : openList) {
-            score += switch (inc.getPriority()) {
-                case P1 -> 8.0;
-                case P2 -> 4.0;
-                case P3 -> 2.0;
-                case P4 -> 1.0;
-            };
-        }
-        double threatScore = score;
-
-        String threatLevel;
-        if (threatScore >= 50.0) {
-            threatLevel = "CRITICAL";
-        } else if (threatScore >= 25.0) {
-            threatLevel = "HIGH";
-        } else if (threatScore >= 10.0) {
-            threatLevel = "ELEVATED";
-        } else {
-            threatLevel = "LOW";
+            if (inc.getPriority() != null) {
+                openIncidentLoad += switch (inc.getPriority()) {
+                    case P1 -> 8.0;
+                    case P2 -> 4.0;
+                    case P3 -> 2.0;
+                    case P4 -> 1.0;
+                };
+            }
         }
 
-        // Calculate SLA compliance, MTTA, and MTTR from resolved/closed & recent incidents
-        Instant cutoff30d = Instant.now().minus(30, ChronoUnit.DAYS);
+        // Unified Organization Threat Index (0-100) from RiskScoringService
+        double threatScore = 0.0;
+        if (riskScoringService != null) {
+            Map<String, Object> riskSummary = riskScoringService.calculateOrganizationSummary();
+            Object idx = riskSummary.get("threatIndex");
+            if (idx instanceof Number n) {
+                threatScore = n.doubleValue();
+            }
+        }
+        String threatLevel = RiskScoringService.classifyThreatLevel((int) Math.round(threatScore));
+
+        // Calculate SLA compliance (all 30-day open + closed incidents), MTTA, and MTTR
+        Instant now = Instant.now();
+        Instant cutoff30d = now.minus(30, ChronoUnit.DAYS);
         List<Incident> closedList = incidentRepository.findResolvedSince(cutoff30d);
-        double slaCompliancePct = 100.0;
-        double mttrMinutes = 0.0;
-        double mttaMinutes = 0.0;
-
         List<Incident> recentIncidents = incidentRepository.findByCreatedAtAfter(cutoff30d);
-        long totalAcknowledgementMinutes = 0;
+
+        Double mttaMinutes = null;
+        long totalAckSeconds = 0;
         long acknowledgedCount = 0;
+
+        long totalComplianceChecked = 0;
+        long breachedComplianceCount = 0;
 
         if (recentIncidents != null) {
             for (Incident inc : recentIncidents) {
                 if (inc.getCreatedAt() != null && inc.getAcknowledgedAt() != null) {
-                    long minutes = Duration.between(inc.getCreatedAt(), inc.getAcknowledgedAt()).toMinutes();
-                    if (minutes >= 0) {
-                        totalAcknowledgementMinutes += minutes;
+                    long sec = Duration.between(inc.getCreatedAt(), inc.getAcknowledgedAt()).toSeconds();
+                    if (sec >= 0) {
+                        totalAckSeconds += sec;
                         acknowledgedCount++;
+                    }
+                }
+                if (inc.getSlaDueAt() != null) {
+                    totalComplianceChecked++;
+                    boolean isClosed = inc.getStatus() == IncidentStatus.RESOLVED || inc.getStatus() == IncidentStatus.CLOSED;
+                    boolean isBreached = isClosed
+                            ? (inc.getResolvedAt() == null || inc.getResolvedAt().isAfter(inc.getSlaDueAt()))
+                            : now.isAfter(inc.getSlaDueAt());
+                    if (isBreached) {
+                        breachedComplianceCount++;
                     }
                 }
             }
         }
 
         if (acknowledgedCount > 0) {
-            mttaMinutes = Math.round(((double) totalAcknowledgementMinutes / acknowledgedCount) * 10.0) / 10.0;
+            double avgMin = ((double) totalAckSeconds / 60.0) / acknowledgedCount;
+            mttaMinutes = Math.round(avgMin * 10.0) / 10.0;
         }
 
-        if (!closedList.isEmpty()) {
-            long inSla = closedList.stream()
-                    .filter(inc -> inc.getResolvedAt() != null && !inc.getResolvedAt().isAfter(inc.getSlaDueAt()))
-                    .count();
-            slaCompliancePct = Math.round(((double) inSla / closedList.size() * 100.0) * 10.0) / 10.0;
+        Double slaCompliancePct = null;
+        if (totalComplianceChecked > 0) {
+            double pct = ((double) (totalComplianceChecked - breachedComplianceCount) / totalComplianceChecked) * 100.0;
+            slaCompliancePct = Math.round(pct * 10.0) / 10.0;
+        }
 
-            long totalMinutes = 0;
+        Double mttrMinutes = null;
+        if (closedList != null && !closedList.isEmpty()) {
+            long totalResSeconds = 0;
             long countWithResolvedAt = 0;
             for (Incident inc : closedList) {
-                if (inc.getResolvedAt() != null) {
-                    totalMinutes += Duration.between(inc.getCreatedAt(), inc.getResolvedAt()).toMinutes();
-                    countWithResolvedAt++;
+                if (inc.getCreatedAt() != null && inc.getResolvedAt() != null) {
+                    long sec = Duration.between(inc.getCreatedAt(), inc.getResolvedAt()).toSeconds();
+                    if (sec >= 0) {
+                        totalResSeconds += sec;
+                        countWithResolvedAt++;
+                    }
                 }
             }
             if (countWithResolvedAt > 0) {
-                mttrMinutes = Math.round(((double) totalMinutes / countWithResolvedAt) * 10.0) / 10.0;
+                double avgMin = ((double) totalResSeconds / 60.0) / countWithResolvedAt;
+                mttrMinutes = Math.round(avgMin * 10.0) / 10.0;
             }
         }
 
-        // At-risk and breached counts
-        Instant now = Instant.now();
+        // Unified At-risk & Breached counts (identical rule to IncidentResponse)
         long atRiskCount = 0;
         long breachedCount = 0;
 
         for (Incident inc : openList) {
-            if (now.isAfter(inc.getSlaDueAt())) {
+            if (isBreached(inc, now)) {
                 breachedCount++;
-            } else if (Duration.between(now, inc.getSlaDueAt()).getSeconds() <= 1800) {
+            } else if (isAtRisk(inc, now)) {
                 atRiskCount++;
             }
         }
@@ -219,6 +240,8 @@ public class DashboardService {
                 atRiskCount,
                 breachedCount
         );
+        resp.setOpenIncidentLoad(openIncidentLoad);
+        resp.setThreatThresholds(RiskScoringService.getThreatThresholds());
         if (assetRepository != null) {
             resp.setTotalAssets(assetRepository.countByActiveTrue());
             resp.setCriticalAssets(assetRepository.countByCriticalityAndActiveTrue(Criticality.CRITICAL));
@@ -230,6 +253,27 @@ public class DashboardService {
             resp.setExecutedPlaybookSteps(executionRepository.countByStatus("COMPLETED"));
         }
         return resp;
+    }
+
+    private boolean isBreached(Incident inc, Instant now) {
+        return inc.getSlaDueAt() != null && now.isAfter(inc.getSlaDueAt());
+    }
+
+    private boolean isAtRisk(Incident inc, Instant now) {
+        if (inc.getSlaDueAt() == null || isBreached(inc, now)) {
+            return false;
+        }
+        long remaining = Duration.between(now, inc.getSlaDueAt()).getSeconds();
+        if (remaining <= 0) {
+            return false;
+        }
+        if (inc.getCreatedAt() != null) {
+            long totalSla = Duration.between(inc.getCreatedAt(), inc.getSlaDueAt()).getSeconds();
+            if (totalSla > 0) {
+                return remaining <= totalSla * 0.5;
+            }
+        }
+        return remaining <= 1800;
     }
 
     public DashboardTrendsResponse getTrends() {
@@ -253,7 +297,7 @@ public class DashboardService {
         // Hourly series for past 24 hours
         List<DashboardTrendsResponse.TrendDataPoint> hourly = new ArrayList<>();
         Instant nowHour = Instant.now().truncatedTo(ChronoUnit.HOURS);
-        DateTimeFormatter hourFmt = DateTimeFormatter.ofPattern("HH:00").withZone(ZoneOffset.UTC);
+        DateTimeFormatter hourFmt = DateTimeFormatter.ofPattern("HH:00 'UTC'").withZone(ZoneOffset.UTC);
 
         for (int i = 23; i >= 0; i--) {
             Instant slotStart = nowHour.minus(i, ChronoUnit.HOURS);
@@ -327,6 +371,7 @@ public class DashboardService {
         List<Incident> openSorted = incidentRepository.findOpenIncidentsOrderedByDue();
         return openSorted.stream()
                 .map(IncidentResponse::from)
+                .filter(dto -> dto.getSlaState() == SlaState.BREACHED || dto.getSlaState() == SlaState.AT_RISK)
                 .toList();
     }
 
@@ -347,6 +392,8 @@ public class DashboardService {
                     .body(DashboardInsightsResponse.class);
 
             if (pythonInsights != null && pythonInsights.isAvailable()) {
+                pythonInsights.setEngineSource("FASTAPI");
+                pythonInsights.setAnomalyMetric("Hourly incident rate (7-day baseline)");
                 return pythonInsights;
             }
         } catch (Exception e) {
@@ -451,12 +498,15 @@ public class DashboardService {
             ));
         }
 
-        return new DashboardInsightsResponse(
+        DashboardInsightsResponse fallback = new DashboardInsightsResponse(
                 false, // available = false when analytics microservice is down
                 volumeAnomalies,
                 coverageGaps,
                 resolutionStats
         );
+        fallback.setEngineSource("LOCAL_FALLBACK");
+        fallback.setAnomalyMetric("Hourly incident rate (7-day baseline)");
+        return fallback;
     }
 
     /**
@@ -530,11 +580,20 @@ public class DashboardService {
         }
         if (riskScoreHistoryRepository != null) {
             var hist = riskScoreHistoryRepository.findByEntityTypeAndEntityIdOrderByRecordedAtAsc("ORG", "GLOBAL");
+            // Keep only the last point per 5-minute UTC bucket so x-axis labels remain unique
+            Map<Long, RiskScoreHistory> dedupedBuckets = new LinkedHashMap<>();
+            for (var h : hist) {
+                if (h.getRecordedAt() != null) {
+                    long bucket = (h.getRecordedAt().getEpochSecond() / 300L) * 300L;
+                    dedupedBuckets.put(bucket, h);
+                }
+            }
+            List<RiskScoreHistory> bucketedList = new ArrayList<>(dedupedBuckets.values());
             List<Map<String, Object>> trendPoints = new ArrayList<>();
-            DateTimeFormatter fmt = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneOffset.UTC);
-            int startIdx = Math.max(0, hist.size() - 20);
-            for (int i = startIdx; i < hist.size(); i++) {
-                var h = hist.get(i);
+            DateTimeFormatter fmt = DateTimeFormatter.ofPattern("HH:mm 'UTC'").withZone(ZoneOffset.UTC);
+            int startIdx = Math.max(0, bucketedList.size() - 20);
+            for (int i = startIdx; i < bucketedList.size(); i++) {
+                var h = bucketedList.get(i);
                 trendPoints.add(Map.of(
                         "time", fmt.format(h.getRecordedAt()),
                         "score", h.getScore()
@@ -547,7 +606,7 @@ public class DashboardService {
         if (securityEventRepository != null) {
             Instant past24h = Instant.now().minusSeconds(86400);
             List<SecurityEvent> recentEvents = securityEventRepository.findByEventTimestampAfterOrderByEventTimestampAsc(past24h);
-            DateTimeFormatter hourFmt = DateTimeFormatter.ofPattern("HH:00").withZone(ZoneOffset.UTC);
+            DateTimeFormatter hourFmt = DateTimeFormatter.ofPattern("HH:00 'UTC'").withZone(ZoneOffset.UTC);
             Instant nowHour = Instant.now().truncatedTo(ChronoUnit.HOURS);
             Map<String, long[]> buckets = new LinkedHashMap<>();
             for (int i = 23; i >= 0; i--) {

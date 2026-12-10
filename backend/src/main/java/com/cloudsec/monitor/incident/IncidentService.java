@@ -116,6 +116,10 @@ public class IncidentService {
                     "assigneeName", saved.getAssignee().getFullName(),
                     "reason", "Auto-routed via Smart Routing engine"
             ));
+        } else {
+            logEvent(saved, "AUTO_ASSIGN_SKIPPED", null, Map.of(
+                    "reason", "No active analysts scheduled or available; incident left unassigned"
+            ));
         }
 
         return IncidentResponse.from(saved);
@@ -225,7 +229,8 @@ public class IncidentService {
         if (toStatus == IncidentStatus.RESOLVED) {
             incident.setResolvedAt(Instant.now());
         }
-        if (fromStatus == IncidentStatus.OPEN && incident.getAcknowledgedAt() == null) {
+        // Only record acknowledgement from a human operator action
+        if (actor != null && fromStatus == IncidentStatus.OPEN && incident.getAcknowledgedAt() == null) {
             incident.setAcknowledgedAt(Instant.now());
         }
 
@@ -240,6 +245,38 @@ public class IncidentService {
 
         logEvent(saved, "STATUS_CHANGED", actor, payload);
         return IncidentResponse.from(saved);
+    }
+
+    @Transactional
+    public IncidentResponse acknowledgeIncident(UUID id, User actor) {
+        Incident incident = incidentRepository.findById(id)
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "Incident not found"));
+
+        if (actor != null && actor.getRole() == Role.ANALYST) {
+            boolean isAssignedToActor = incident.getAssignee() != null && incident.getAssignee().getId().equals(actor.getId());
+            boolean isMemberOfTeam = incident.getTeam() != null && teamMemberRepository.findByTeamIdAndUserId(incident.getTeam().getId(), actor.getId()).isPresent();
+            if (!isAssignedToActor && !isMemberOfTeam) {
+                throw new ApiException(ErrorCode.FORBIDDEN, "Analysts may only acknowledge incidents assigned to them or their team");
+            }
+        }
+
+        if (incident.getStatus() == IncidentStatus.CLOSED) {
+            throw new ApiException(ErrorCode.CONFLICT, "Closed incidents cannot be acknowledged");
+        }
+
+        if (incident.getAcknowledgedAt() == null && actor != null) {
+            incident.setAcknowledgedAt(Instant.now());
+            if (incident.getStatus() == IncidentStatus.OPEN) {
+                incident.setStatus(IncidentStatus.TRIAGED);
+            }
+            incident = incidentRepository.save(incident);
+            logEvent(incident, "ACKNOWLEDGED", actor, Map.of(
+                    "acknowledgedBy", actor.getFullName(),
+                    "status", incident.getStatus().name()
+            ));
+        }
+
+        return IncidentResponse.from(incident);
     }
 
     @Transactional

@@ -230,9 +230,13 @@ public class PlaybookService {
             }
 
             if ("ACTION_AUTO_ASSIGN".equalsIgnoreCase(actionCode)) {
-                String assigneeName = incident.getAssignee() != null ? incident.getAssignee().getFullName() : "System Admin";
-                upsertStepExecution(incident, pb, step, actor, "COMPLETED",
-                        "Playbook action ACTION_AUTO_ASSIGN routed incident " + incident.getCode() + " to " + assigneeName + " via 100-pt Smart Routing.");
+                if (incident.getAssignee() != null) {
+                    upsertStepExecution(incident, pb, step, actor, "COMPLETED",
+                            "Playbook action ACTION_AUTO_ASSIGN routed incident " + incident.getCode() + " to " + incident.getAssignee().getFullName() + " via 100-pt Smart Routing.");
+                } else {
+                    upsertStepExecution(incident, pb, step, actor, "SKIPPED",
+                            "Playbook action ACTION_AUTO_ASSIGN skipped: no active analysts scheduled or available; incident left unassigned.");
+                }
             } else if ("ACTION_AUTO_BLOCK_IP".equalsIgnoreCase(actionCode)) {
                 if (attackerIp == null || attackerIp.isBlank()) {
                     upsertStepExecution(incident, pb, step, actor, "SKIPPED",

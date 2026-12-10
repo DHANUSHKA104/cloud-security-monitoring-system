@@ -47,7 +47,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@ActiveProfiles("dev")
+@ActiveProfiles("test")
 public class SiemEngineIntegrationTest {
 
     @Autowired private MockMvc mockMvc;
@@ -295,6 +295,11 @@ public class SiemEngineIntegrationTest {
 
         Alert takeoverAlert = alerts.stream().filter(a -> "RULE_ACCOUNT_TAKEOVER".equals(a.getRule().getCode())).findFirst().orElseThrow();
         assertNotNull(takeoverAlert.getIncidentId());
+        Incident linkedIncident = incidentRepository.findById(takeoverAlert.getIncidentId()).orElseThrow();
+        assertEquals(IncidentPriority.P2, linkedIncident.getPriority(), "Takeover escalation must raise incident priority to P2");
+        long remainingMinutes = Duration.between(Instant.now(), linkedIncident.getSlaDueAt()).toMinutes();
+        assertTrue(remainingMinutes <= 60 && remainingMinutes >= 45,
+                "Escalated P2 incident SLA must tighten to <= 60 minutes (got " + remainingMinutes + "m)");
         List<IncidentPlaybookExecution> executions = executionRepository.findByIncidentId(takeoverAlert.getIncidentId());
         assertFalse(executions.isEmpty(), "Playbook executions must be logged in incident_playbook_executions");
     }

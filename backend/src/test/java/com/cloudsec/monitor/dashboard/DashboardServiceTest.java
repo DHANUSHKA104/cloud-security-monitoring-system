@@ -71,9 +71,9 @@ class DashboardServiceTest {
         Incident incP1 = new Incident();
         incP1.setPriority(IncidentPriority.P1);
         incP1.setStatus(IncidentStatus.OPEN);
-        incP1.setCreatedAt(now.minus(Duration.ofMinutes(10)));
-        incP1.setAcknowledgedAt(now.minus(Duration.ofMinutes(5))); // 5m MTTA
-        incP1.setSlaDueAt(now.plus(Duration.ofMinutes(20))); // Remaining 20 min -> At Risk
+        incP1.setCreatedAt(now.minus(Duration.ofMinutes(20)));
+        incP1.setAcknowledgedAt(now.minus(Duration.ofMinutes(15))); // 5m MTTA
+        incP1.setSlaDueAt(now.plus(Duration.ofMinutes(10))); // Total 30m, 10m remaining <= 50% -> At Risk
 
         Incident incP2 = new Incident();
         incP2.setPriority(IncidentPriority.P2);
@@ -88,9 +88,6 @@ class DashboardServiceTest {
         incP3.setCreatedAt(now.minus(Duration.ofMinutes(50)));
         incP3.setSlaDueAt(now.minus(Duration.ofMinutes(5))); // Breached
 
-        when(incidentRepository.findByStatusNotIn(anyCollection())).thenReturn(List.of(incP1, incP2, incP3));
-        when(incidentRepository.findByCreatedAtAfter(any(Instant.class))).thenReturn(List.of(incP1, incP2, incP3));
-
         // Resolved incidents
         Incident resolved1 = new Incident();
         resolved1.setStatus(IncidentStatus.RESOLVED);
@@ -104,6 +101,8 @@ class DashboardServiceTest {
         resolved2.setResolvedAt(now.minus(Duration.ofMinutes(20))); // 80m MTTR
         resolved2.setSlaDueAt(now.minus(Duration.ofMinutes(50))); // Late (Breached)
 
+        when(incidentRepository.findByStatusNotIn(anyCollection())).thenReturn(List.of(incP1, incP2, incP3));
+        when(incidentRepository.findByCreatedAtAfter(any(Instant.class))).thenReturn(List.of(incP1, incP2, incP3, resolved1, resolved2));
         when(incidentRepository.findResolvedSince(any(Instant.class))).thenReturn(List.of(resolved1, resolved2));
 
         // When
@@ -112,11 +111,11 @@ class DashboardServiceTest {
         // Then
         assertEquals(3, summary.getOpenIncidents());
         assertEquals(1, summary.getP1Open());
-        // Threat score: P1 (40) + P2 (20) + P3 (8) = 68.0
-        assertEquals(14.0, summary.getThreatScore());
-        assertEquals("ELEVATED", summary.getThreatLevel());
-        // SLA compliance: 1 of 2 in SLA = 50.0%
-        assertEquals(50.0, summary.getSlaCompliancePct());
+        assertEquals(14.0, summary.getOpenIncidentLoad()); // P1(8) + P2(4) + P3(2) = 14
+        assertEquals(0.0, summary.getThreatScore()); // Org Threat Index defaults 0 when RiskScoringService null
+        assertEquals("LOW", summary.getThreatLevel());
+        // SLA compliance across all 5 30d incidents (3 in SLA: incP1, incP2, resolved1; 2 breached: incP3, resolved2) = 60.0%
+        assertEquals(60.0, summary.getSlaCompliancePct());
         // MTTR: (20 + 80) / 2 = 50.0 minutes
         assertEquals(50.0, summary.getMttrMinutes());
         // MTTA: (5 + 15) / 2 = 10.0 minutes
@@ -194,6 +193,21 @@ class DashboardServiceTest {
     }
 
     @Test
+    @DisplayName("Dashboard summary returns null SLA/MTTR/MTTA on empty incidents rather than 100%")
+    void testEmptySummaryReturnsNulls() {
+        when(incidentRepository.findByStatusNotIn(anyCollection())).thenReturn(Collections.emptyList());
+        when(incidentRepository.findByCreatedAtAfter(any(Instant.class))).thenReturn(Collections.emptyList());
+        when(incidentRepository.findResolvedSince(any(Instant.class))).thenReturn(Collections.emptyList());
+
+        DashboardSummaryResponse summary = dashboardService.getSummary();
+
+        assertEquals(0, summary.getOpenIncidents());
+        assertNull(summary.getSlaCompliancePct());
+        assertNull(summary.getMttrMinutes());
+        assertNull(summary.getMttaMinutes());
+    }
+
+    @Test
     @DisplayName("Dashboard insights generates statistical fallback metrics safely")
     void testInsightsFallback() {
         when(incidentRepository.findByCreatedAtAfter(any(Instant.class))).thenReturn(Collections.emptyList());
@@ -202,6 +216,7 @@ class DashboardServiceTest {
 
         assertNotNull(insights);
         assertFalse(insights.isAvailable()); // Spec requirement: return available=false when analytics service is down
+        assertEquals("LOCAL_FALLBACK", insights.getEngineSource());
         assertNotNull(insights.getVolumeAnomalies());
         assertNotNull(insights.getCoverageGaps());
         assertNotNull(insights.getResolutionStats());

@@ -112,6 +112,34 @@ class SlaEscalationSchedulerTest {
     }
 
     @Test
+    @DisplayName("Scheduler does not emit duplicate ESCALATED event for the same escalation level")
+    void testNoDuplicateEscalatedEventsPerLevel() {
+        Instant now = Instant.now();
+        Incident incident = new Incident();
+        incident.setId(UUID.randomUUID());
+        incident.setCode("INC-2026-0004");
+        incident.setPriority(IncidentPriority.P1);
+        incident.setStatus(IncidentStatus.OPEN);
+        incident.setCreatedAt(now.minus(Duration.ofMinutes(80)));
+        incident.setSlaDueAt(now.plus(Duration.ofMinutes(20)));
+        incident.setEscalationLevel(1);
+
+        IncidentEvent existingLevel2 = new IncidentEvent(
+                incident, "ESCALATED", null, "{\"level\": 2, \"trigger\": \"AUTO_SLA_75_PERCENT\"}"
+        );
+        when(incidentEventRepository.findByIncidentIdOrderByCreatedAtAsc(incident.getId()))
+                .thenReturn(List.of(existingLevel2));
+        when(incidentRepository.findByStatusNotIn(anyCollection())).thenReturn(List.of(incident));
+        when(slaPolicyRepository.findById(IncidentPriority.P1))
+                .thenReturn(Optional.of(new SlaPolicy(IncidentPriority.P1, 100, 25, 75)));
+
+        scheduler.evaluateOpenIncidents();
+
+        assertEquals(2, incident.getEscalationLevel());
+        verify(incidentEventRepository, never()).save(argThat(e -> "ESCALATED".equals(e.getType())));
+    }
+
+    @Test
     @DisplayName("Scheduler logs SLA_BREACHED when incident is past due date")
     void testSlaBreachedLogging() {
         Instant now = Instant.now();

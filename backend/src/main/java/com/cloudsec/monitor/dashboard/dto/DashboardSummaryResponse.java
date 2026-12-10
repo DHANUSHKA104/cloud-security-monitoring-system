@@ -1,14 +1,18 @@
 package com.cloudsec.monitor.dashboard.dto;
 
+import java.util.Map;
+
 public class DashboardSummaryResponse {
 
     private long openIncidents;
     private long p1Open;
     private double threatScore;
     private String threatLevel;
-    private double slaCompliancePct;
-    private double mttrMinutes;
-    private double mttaMinutes;
+    private double openIncidentLoad;
+    private Map<String, Object> threatThresholds;
+    private Double slaCompliancePct;
+    private Double mttrMinutes;
+    private Double mttaMinutes;
     private long atRiskCount;
     private long breachedCount;
 
@@ -25,12 +29,12 @@ public class DashboardSummaryResponse {
             long p1Open,
             double threatScore,
             String threatLevel,
-            double slaCompliancePct,
-            double mttrMinutes,
+            Double slaCompliancePct,
+            Double mttrMinutes,
             long atRiskCount,
             long breachedCount
     ) {
-        this(openIncidents, p1Open, threatScore, threatLevel, slaCompliancePct, mttrMinutes, 0.0, atRiskCount, breachedCount);
+        this(openIncidents, p1Open, threatScore, threatLevel, slaCompliancePct, mttrMinutes, null, atRiskCount, breachedCount);
     }
 
     public DashboardSummaryResponse(
@@ -38,9 +42,9 @@ public class DashboardSummaryResponse {
             long p1Open,
             double threatScore,
             String threatLevel,
-            double slaCompliancePct,
-            double mttrMinutes,
-            double mttaMinutes,
+            Double slaCompliancePct,
+            Double mttrMinutes,
+            Double mttaMinutes,
             long atRiskCount,
             long breachedCount
     ) {
@@ -87,28 +91,44 @@ public class DashboardSummaryResponse {
         this.threatLevel = threatLevel;
     }
 
-    public double getSlaCompliancePct() {
+    public Double getSlaCompliancePct() {
         return slaCompliancePct;
     }
 
-    public void setSlaCompliancePct(double slaCompliancePct) {
+    public void setSlaCompliancePct(Double slaCompliancePct) {
         this.slaCompliancePct = slaCompliancePct;
     }
 
-    public double getMttrMinutes() {
+    public Double getMttrMinutes() {
         return mttrMinutes;
     }
 
-    public void setMttrMinutes(double mttrMinutes) {
+    public void setMttrMinutes(Double mttrMinutes) {
         this.mttrMinutes = mttrMinutes;
     }
 
-    public double getMttaMinutes() {
+    public Double getMttaMinutes() {
         return mttaMinutes;
     }
 
-    public void setMttaMinutes(double mttaMinutes) {
+    public void setMttaMinutes(Double mttaMinutes) {
         this.mttaMinutes = mttaMinutes;
+    }
+
+    public double getOpenIncidentLoad() {
+        return openIncidentLoad;
+    }
+
+    public void setOpenIncidentLoad(double openIncidentLoad) {
+        this.openIncidentLoad = openIncidentLoad;
+    }
+
+    public Map<String, Object> getThreatThresholds() {
+        return threatThresholds;
+    }
+
+    public void setThreatThresholds(Map<String, Object> threatThresholds) {
+        this.threatThresholds = threatThresholds;
     }
 
     public long getAtRiskCount() {

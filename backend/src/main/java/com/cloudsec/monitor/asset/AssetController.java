@@ -4,7 +4,10 @@ import com.cloudsec.monitor.asset.dto.AssetResponse;
 import com.cloudsec.monitor.asset.dto.AssetStatsResponse;
 import com.cloudsec.monitor.asset.dto.CreateAssetRequest;
 import com.cloudsec.monitor.asset.dto.UpdateAssetRequest;
+import com.cloudsec.monitor.vulnerability.AssetPackage;
+import com.cloudsec.monitor.vulnerability.AssetPackageRepository;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -14,6 +17,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -21,9 +28,12 @@ import java.util.UUID;
 public class AssetController {
 
     private final AssetService assetService;
+    private final AssetPackageRepository assetPackageRepository;
 
-    public AssetController(AssetService assetService) {
+    @Autowired
+    public AssetController(AssetService assetService, AssetPackageRepository assetPackageRepository) {
         this.assetService = assetService;
+        this.assetPackageRepository = assetPackageRepository;
     }
 
     @GetMapping
@@ -50,6 +60,27 @@ public class AssetController {
     @PreAuthorize("hasAnyRole('VIEWER', 'ANALYST', 'ADMIN')")
     public ResponseEntity<AssetResponse> getAssetById(@PathVariable UUID id) {
         return ResponseEntity.ok(assetService.getAssetById(id));
+    }
+
+    @GetMapping("/{id}/packages")
+    @PreAuthorize("hasAnyRole('VIEWER', 'ANALYST', 'ADMIN')")
+    public ResponseEntity<List<Map<String, Object>>> getAssetPackages(@PathVariable UUID id) {
+        // Ensure asset exists before returning package inventory
+        assetService.getAssetById(id);
+        List<Map<String, Object>> packages = assetPackageRepository.findByAssetId(id).stream()
+                .sorted(Comparator.comparing(AssetPackage::getPackageName, String.CASE_INSENSITIVE_ORDER))
+                .map(pkg -> {
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("id", pkg.getId());
+                    item.put("packageName", pkg.getPackageName());
+                    item.put("cveProduct", pkg.getCveProduct());
+                    item.put("installedVersion", pkg.getInstalledVersion());
+                    item.put("architecture", pkg.getArchitecture());
+                    item.put("lastScannedAt", pkg.getLastScannedAt());
+                    return item;
+                })
+                .toList();
+        return ResponseEntity.ok(packages);
     }
 
     @GetMapping("/code/{code}")
