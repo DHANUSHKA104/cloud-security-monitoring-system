@@ -269,6 +269,7 @@ export const IncidentDrawer: React.FC<IncidentDrawerProps> = ({
                 <SlaTimer
                   timeRemainingSeconds={inc.timeRemainingSeconds}
                   slaState={inc.slaState}
+                  status={inc.status}
                 />
                 {inc.assignmentExplanation && (
                   <Button
@@ -320,9 +321,11 @@ export const IncidentDrawer: React.FC<IncidentDrawerProps> = ({
 
                 {inc.status !== 'RESOLVED' && inc.status !== 'CLOSED' && (
                   <>
-                    <Button size="sm" variant="secondary" onClick={openReassignModal}>
-                      Reassign
-                    </Button>
+                    {isAdmin && (
+                      <Button size="sm" variant="secondary" onClick={openReassignModal}>
+                        Reassign
+                      </Button>
+                    )}
                     {inc.escalationLevel < 2 && (
                       <Button size="sm" variant="danger" onClick={handleEscalate}>
                         ▲ Escalate (L{inc.escalationLevel + 1})

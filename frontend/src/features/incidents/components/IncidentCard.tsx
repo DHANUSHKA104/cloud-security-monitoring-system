@@ -106,6 +106,7 @@ export const IncidentCard: React.FC<IncidentCardProps> = ({
           <SlaTimer
             timeRemainingSeconds={incident.timeRemainingSeconds}
             slaState={incident.slaState}
+            status={incident.status}
           />
         </div>
       </div>

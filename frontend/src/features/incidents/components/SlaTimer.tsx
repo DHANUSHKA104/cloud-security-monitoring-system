@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { SlaState } from '@/types/common.types';
+import { IncidentStatus, SlaState } from '@/types/common.types';
 import { SLA_STATE_COLORS } from '@/constants/app.constants';
 import { formatDuration } from '@/utils/formatters/dateFormatter';
 
 export const SlaTimer: React.FC<{
   timeRemainingSeconds: number;
   slaState: SlaState;
-}> = ({ timeRemainingSeconds: initialSeconds, slaState: initialSlaState }) => {
+  status?: IncidentStatus;
+}> = ({ timeRemainingSeconds: initialSeconds, slaState: initialSlaState, status }) => {
+  const isClosed = status === 'RESOLVED' || status === 'CLOSED';
   const [seconds, setSeconds] = useState<number>(initialSeconds ?? 0);
 
   useEffect(() => {
@@ -14,11 +16,30 @@ export const SlaTimer: React.FC<{
   }, [initialSeconds]);
 
   useEffect(() => {
+    if (isClosed) return;
     const timer = setInterval(() => {
       setSeconds((prev) => prev - 1);
     }, 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [isClosed]);
+
+  if (isClosed) {
+    const breachedClosed = initialSlaState === 'BREACHED' || initialSlaState === 'RESOLVED_LATE';
+    const badgeState: SlaState = breachedClosed ? 'RESOLVED_LATE' : 'RESOLVED_IN_SLA';
+    const closedStyle = SLA_STATE_COLORS[badgeState] || {
+      bg: breachedClosed ? '#7f1d1d' : '#064e3b',
+      text: breachedClosed ? '#fecaca' : '#a7f3d0',
+    };
+    return (
+      <span
+        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded font-mono text-xs font-semibold"
+        style={{ backgroundColor: closedStyle.bg, color: closedStyle.text }}
+      >
+        <span className="w-1.5 h-1.5 rounded-full bg-current"></span>
+        {breachedClosed ? 'Closed · SLA Breached' : 'Closed · In SLA'}
+      </span>
+    );
+  }
 
   const isBreached = seconds <= 0 || initialSlaState === 'BREACHED';
   const isAtRisk = (!isBreached && seconds < 300) || initialSlaState === 'AT_RISK';

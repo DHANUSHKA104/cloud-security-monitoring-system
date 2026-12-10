@@ -24,7 +24,7 @@ export const Profile: React.FC = () => {
 
   // MFA state
   const [mfaModalOpen, setMfaModalOpen] = useState(false);
-  const [mfaCode, setMfaCode] = useState('');
+  const [mfaSecret, setMfaSecret] = useState<string | null>(null);
   const [mfaLoading, setMfaLoading] = useState(false);
   const [mfaError, setMfaError] = useState<string | null>(null);
   const [mfaEnabledState, setMfaEnabledState] = useState<boolean>(!!user?.mfaEnabled);
@@ -79,38 +79,23 @@ export const Profile: React.FC = () => {
 
   const openEnableMfaModal = async () => {
     try {
-      setMfaError(null);
-      setMfaCode('');
-      setMfaModalOpen(true);
-      await apiClient.post('/api/auth/mfa/enable', { code: '000000' }).catch(() => {
-        // Triggers secret generation in development
-      });
-    } catch {
-      // Ignore
-    }
-  };
-
-  const handleConfirmMfa = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (mfaCode.length !== 6) {
-      setMfaError('Code must be 6 digits');
-      return;
-    }
-
-    try {
       setMfaLoading(true);
       setMfaError(null);
-      await apiClient.post(API_ENDPOINTS.AUTH.MFA_ENABLE, { code: mfaCode });
+      const res = await apiClient.post<{ secret: string }>(API_ENDPOINTS.AUTH.MFA_ENABLE);
+      setMfaSecret(res.secret || null);
       setMfaEnabledState(true);
-      setMfaModalOpen(false);
-      setMfaCode('');
+      setMfaModalOpen(true);
       addToast({
         type: 'success',
-        message: 'Two-factor authentication enabled successfully',
+        message: 'Two-factor authentication enabled. Save your TOTP secret key.',
       });
     } catch (err: unknown) {
       const apiErr = err as { message?: string };
-      setMfaError(apiErr.message || 'Invalid verification code');
+      setMfaError(apiErr.message || 'Failed to enable MFA');
+      addToast({
+        type: 'error',
+        message: apiErr.message || 'Failed to enable MFA',
+      });
     } finally {
       setMfaLoading(false);
     }
@@ -327,46 +312,43 @@ export const Profile: React.FC = () => {
         </Card>
       </div>
 
-      {/* Enable MFA Modal */}
+      {/* Enable MFA Secret Provisioning Modal */}
       <Modal
         open={mfaModalOpen}
         onClose={() => setMfaModalOpen(false)}
-        title="Activate Multi-Factor Authentication"
+        title="Multi-Factor Authentication Activated"
       >
-        <div className="text-xs text-gray-400 mb-3">
-          Check the backend console log for your dev OTP code, then enter it below to confirm activation.
-        </div>
-        <form onSubmit={handleConfirmMfa} className="space-y-3">
+        <div className="space-y-4 text-xs">
           {mfaError && (
             <div className="p-3 bg-red-950/60 border border-red-800 text-red-300 text-xs rounded-md">
               {mfaError}
             </div>
           )}
-
-          <Input
-            id="mfa-verify-code"
-            label="6-Digit Verification Code"
-            placeholder="123456"
-            maxLength={6}
-            value={mfaCode}
-            onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ''))}
-            required
-          />
-
-          <div className="flex justify-end gap-2 pt-3 border-t border-gray-800">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setMfaModalOpen(false)}
-              disabled={mfaLoading}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" variant="primary" loading={mfaLoading}>
-              Confirm & Enable
+          <p className="text-gray-300">
+            TOTP Two-Factor Authentication is now enabled on your account. Add this Base32 secret key to your authenticator app:
+          </p>
+          {mfaSecret && (
+            <div className="space-y-2">
+              <div>
+                <span className="text-gray-400 block mb-1 uppercase text-[10px]">Manual TOTP Secret</span>
+                <div className="p-2.5 rounded bg-gray-950 border border-gray-800 font-mono text-sm text-emerald-300 select-all break-all">
+                  {mfaSecret}
+                </div>
+              </div>
+              <div>
+                <span className="text-gray-400 block mb-1 uppercase text-[10px]">otpauth URI</span>
+                <div className="p-2.5 rounded bg-gray-950 border border-gray-800 font-mono text-[11px] text-purple-300 select-all break-all">
+                  {`otpauth://totp/CloudSecMonitor:${encodeURIComponent(user?.email || 'user')}?secret=${mfaSecret}&issuer=CloudSecMonitor`}
+                </div>
+              </div>
+            </div>
+          )}
+          <div className="flex justify-end pt-3 border-t border-gray-800">
+            <Button type="button" variant="primary" onClick={() => setMfaModalOpen(false)}>
+              Done
             </Button>
           </div>
-        </form>
+        </div>
       </Modal>
     </div>
   );

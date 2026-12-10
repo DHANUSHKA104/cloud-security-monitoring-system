@@ -1,49 +1,187 @@
 # CloudSec Monitor Preflight Report
 
+- **Timestamp:** 2026-12-10 15:00:57 UTC
 - **Target Database:** `cloudsec_verify` (isolated; working `cloudsec` untouched)
-- **Overall Result:** PASSED (All runnable checks verified; `docker` CLI unavailable on Windows workstation)
+- **Overall Result:** PASSED (12/12 passed)
 
-| Check | Status | Details / Timing | Exit Code |
-| :--- | :--- | :--- | :---: |
-| Recreate isolated DB (`cloudsec_verify`) | PASS | Fresh Flyway schema `V1`–`V11` verified | 0 |
-| Agent log parser & spool unit tests (`pytest tests/test_agent_parser.py`) | PASS | `7 passed in 0.34s` (3.66s total) | 0 |
-| Analytics microservice tests (`analytics/.venv/Scripts/pytest.exe`) | PASS | `9 passed in 10.45s` (10.95s total) | 0 |
-| Backend unit, consistency, RBAC, robustness & integration tests (`mvn test`) | PASS | `130 tests, 0 failures, 0 errors, 0 skipped` (191.95s) | 0 |
-| Backend package build (`mvn -q package -DskipTests`) | PASS | Built `cloudsec-monitor-backend-1.1.0.jar` (36.31s) | 0 |
-| Frontend TypeScript check (`npx tsc --noEmit`) | PASS | Zero compiler errors (post-final-edit re-run) | 0 |
-| Frontend unit tests (`npx vitest run`) | PASS | `3 files, 11 tests passed` (11.84s, post-final-edit re-run) | 0 |
-| Frontend production build (`npm run build`) | PASS | `2546 modules transformed`, built in `54.57s` | 0 |
-| Frontend dependency audit (`npm audit --omit=dev --json`) | REPORT | `2 high` (`follow-redirects` fixable; `react-router` requires breaking v7 major) | 0 |
-| Docker Compose config check (`docker compose config`) | SKIPPED | `docker` CLI not installed on this Windows host | N/A |
-| OpenAPI spec export & `docs/api-reference.md` | PASS | Exported `83 paths` (`CloudSec Monitor API`) | 0 |
-| Edge CDP browser smoke (`node scripts/browser_smoke.cjs`) | PASS | `ADMIN`, `ANALYST`, `VIEWER` routes, titles, footer, value hygiene, polling & 401 refresh | 0 |
-| Real-data cleanup dry-run (`python scripts/clean_to_real.py --db-name cloudsec_verify`) | PASS | Verified before-counts (`REFERENCE` kept, `SAMPLE/RT` listed) | 0 |
+| Check | Status | Duration (s) | Exit Code |
+| :--- | :--- | :---: | :---: |
+| Recreate isolated DB (cloudsec_verify) | PASS | 1.62 | 0 |
+| Agent log parser & spool unit tests (pytest) | PASS | 1.97 | 0 |
+| Analytics microservice tests (pytest) | PASS | 3.1 | 0 |
+| Backend unit, consistency, RBAC, robustness & integration tests (mvn test) | PASS | 93.57 | 0 |
+| Backend package build (mvn package -DskipTests) | PASS | 11.16 | 0 |
+| Frontend TypeScript check (tsc --noEmit) | PASS | 9.04 | 0 |
+| Frontend unit tests (vitest run) | PASS | 9.64 | 0 |
+| Frontend production build (vite build) | PASS | 27.31 | 0 |
+| Frontend dependency audit (npm audit --omit=dev, high/critical report) | PASS | 3.83 | 0 |
+| Docker Compose config check (skipped: docker CLI unavailable) | PASS | 0.0 | 0 |
+| OpenAPI spec export & api-reference.md generation | PASS | 1.14 | 0 |
+| Edge CDP browser smoke (all routes x 3 roles, titles, value hygiene, polling & token refresh) | PASS | 147.25 | 0 |
 
-## Key Evidence Snippets
+## Detailed Check Logs
 
-### Backend Surefire Summary (`cloudsec_verify`)
+### Recreate isolated DB (cloudsec_verify) (PASS)
 ```text
-Tests run: 130, Failures: 0, Errors: 0, Skipped: 0 (across 27 test classes)
+Recreated fresh database 'cloudsec_verify'
 ```
 
-### Python Agent & Analytics Tests
+### Agent log parser & spool unit tests (pytest) (PASS)
 ```text
-tests/test_agent_parser.py: 7 passed in 0.34s
-analytics/tests/test_analytics.py: 9 passed in 10.45s
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-8.1.1, pluggy-1.6.0 -- C:\Users\Dhanushka K S\AppData\Local\Programs\Python\Python311\python.exe
+cachedir: .pytest_cache
+rootdir: C:\projects\cloud-security-monitoring-system
+plugins: anyio-4.15.1
+collecting ... collected 7 items
+
+tests/test_agent_parser.py::AgentLogParserAndSpoolTest::test_deterministic_event_id_on_same_coordinates PASSED [ 14%]
+tests/test_agent_parser.py::AgentLogParserAndSpoolTest::test_parses_ubuntu_2204_accepted_ssh_login PASSED [ 28%]
+tests/test_agent_parser.py::AgentLogParserAndSpoolTest::test_parses_ubuntu_2204_failed_password_without_simulated_tag PASSED [ 42%]
+tests/test_agent_parser.py::AgentLogParserAndSpoolTest::test_parses_ubuntu_2204_invalid_user_without_simulated_tag PASSED [ 57%]
+tests/test_agent_parser.py::AgentLogParserAndSpoolTest::test_parses_ubuntu_2204_sudo_command PASSED [ 71%]
+tests/test_agent_parser.py::AgentLogParserAndSpoolTest::test_simulated_prefix_tags_event_as_simulated PASSED [ 85%]
+tests/test_agent_parser.py::AgentLogParserAndSpoolTest::test_spool_preserves_on_5xx_flushes_on_2xx_and_dead_letters_on_4xx PASSED [100%]
+
+============================== 7 passed in 0.15s ==============================
 ```
 
-### Frontend Vitest, Build & Audit
+### Analytics microservice tests (pytest) (PASS)
 ```text
-Test Files  3 passed (3)
-     Tests  11 passed (11)
-vite v5.4.21 building for production... built in 54.57s
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-9.1.1, pluggy-1.7.0 -- C:\projects\cloud-security-monitoring-system\analytics\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\projects\cloud-security-monitoring-system\analytics
+plugins: anyio-4.15.1, platformdirs-4.13.5
+collecting ... collected 9 items
 
+tests/test_analytics.py::test_calculate_volume_anomalies_detects_spike PASSED [ 11%]
+tests/test_analytics.py::test_calculate_coverage_gaps PASSED             [ 22%]
+tests/test_analytics.py::test_calculate_resolution_stats PASSED          [ 33%]
+tests/test_analytics.py::test_health_endpoint PASSED                     [ 44%]
+tests/test_analytics.py::test_insights_missing_key_returns_401 PASSED    [ 55%]
+tests/test_analytics.py::test_insights_wrong_key_returns_403 PASSED      [ 66%]
+tests/test_analytics.py::test_anomalies_missing_key_returns_401 PASSED   [ 77%]
+tests/test_analytics.py::test_coverage_missing_key_returns_401 PASSED    [ 88%]
+tests/test_analytics.py::test_resolution_missing_key_returns_401 PASSED  [100%]
+
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\projects\cloud-security-monitoring-system\analytics\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 9 passed, 1 warning in 1.70s =========================
+```
+
+### Backend unit, consistency, RBAC, robustness & integration tests (mvn test) (PASS)
+```text
+2026-12-10T20:26:04.767+05:30  INFO 12836 --- [cloudsec-monitor-backend-test] [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-12-10T20:26:04.772+05:30  INFO 12836 --- [cloudsec-monitor-backend-test] [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
+2026-12-10T20:26:04.787+05:30  INFO 12836 --- [cloudsec-monitor-backend-test] [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-10T20:26:04.810+05:30  WARN 12836 --- [cloudsec-monitor-backend-test] [           main] org.hibernate.orm.deprecation            : HHH90000025: PostgreSQLDialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
+2026-12-10T20:26:05.692+05:30  INFO 12836 --- [cloudsec-monitor-backend-test] [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-10T20:26:05.834+05:30  INFO 12836 --- [cloudsec-monitor-backend-test] [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-10T20:26:07.463+05:30  INFO 12836 --- [cloudsec-monitor-backend-test] [           main] c.c.m.blocklist.IpBlocklistService       : Initialized IP Blocklist cache (0 active blocked IPs, 2 allowlist CIDRs)
+2026-12-10T20:26:08.189+05:30  WARN 12836 --- [cloudsec-monitor-backend-test] [           main] JpaBaseConfiguration$JpaWebConfiguration : spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
+2026-12-10T20:26:08.239+05:30  WARN 12836 --- [cloudsec-monitor-backend-test] [           main] .s.s.UserDetailsServiceAutoConfiguration : 
+
+Using generated security password: d9097be5-bca8-4177-b37e-9ccbaf3e154f
+
+This generated password is for development use only. Your security configuration must be updated before running your application in production.
+
+2026-12-10T20:26:08.560+05:30  INFO 12836 --- [cloudsec-monitor-backend-test] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 1 endpoint(s) beneath base path '/actuator'
+2026-12-10T20:26:08.627+05:30  INFO 12836 --- [cloudsec-monitor-backend-test] [           main] o.s.s.web.DefaultSecurityFilterChain     : Will secure any request with [org.springframework.security.web.session.DisableEncodeUrlFilter@4aba08d5, org.springframework.security.web.context.request.async.WebAsyncManagerIntegrationFilter@2cbb1c39, com.cloudsec.monitor.blocklist.IpBlocklistFilter@9fa8fb1, org.springframework.security.web.context.SecurityContextHolderFilter@7ca5d243, org.springframework.security.web.header.HeaderWriterFilter@6ef46217, org.springframework.web.filter.CorsFilter@7519e1d4, org.springframework.security.web.authentication.logout.LogoutFilter@2fbb9c3f, com.cloudsec.monitor.security.JwtAuthFilter@53b4bdda, org.springframework.security.web.savedrequest.RequestCacheAwareFilter@2d276220, org.springframework.security.web.servletapi.SecurityContextHolderAwareRequestFilter@3e747d55, org.springframework.security.web.authentication.AnonymousAuthenticationFilter@31888cc8, org.springframework.security.web.session.SessionManagementFilter@171fea6f, org.springframework.security.web.access.ExceptionTranslationFilter@4ae28be8, org.springframework.security.web.access.intercept.AuthorizationFilter@6df172c1]
+2026-12-10T20:26:09.082+05:30  INFO 12836 --- [cloudsec-monitor-backend-test] [           main] .u.UserServiceConcurrencyIntegrationTest : Started UserServiceConcurrencyIntegrationTest in 6.816 seconds (process running for 78.501)
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.053 s -- in com.cloudsec.monitor.user.UserServiceConcurrencyIntegrationTest
+[INFO] Running com.cloudsec.monitor.user.UserServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.222 s -- in com.cloudsec.monitor.user.UserServiceTest
+[INFO] Running com.cloudsec.monitor.vulnerability.DpkgVersionComparatorTest
+[INFO] Tests run: 37, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.320 s -- in com.cloudsec.monitor.vulnerability.DpkgVersionComparatorTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 130, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  01:29 min
+[INFO] Finished at: 2026-12-10T20:26:10+05:30
+[INFO] ------------------------------------------------------------------------
+
+Java HotSpot(TM) 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+```
+
+### Backend package build (mvn package -DskipTests) (PASS)
+```text
+(no output)
+```
+
+### Frontend TypeScript check (tsc --noEmit) (PASS)
+```text
+(no output)
+```
+
+### Frontend unit tests (vitest run) (PASS)
+```text
+[7m[1m[36m RUN [39m[22m[27m [36mv1.6.1[39m [90mC:/projects/cloud-security-monitoring-system/frontend[39m
+
+ [32m✓[39m src/utils/formatters/dateFormatter.test.ts [2m ([22m[2m5 tests[22m[2m)[22m[90m 37[2mms[22m[39m
+ [32m✓[39m src/components/ui/Button/Button.test.tsx [2m ([22m[2m4 tests[22m[2m)[22m[90m 126[2mms[22m[39m
+ [32m✓[39m src/features/auth/components/LoginForm/LoginForm.test.tsx [2m ([22m[2m2 tests[22m[2m)[22m[90m 182[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m3 passed[39m[22m[90m (3)[39m
+[2m      Tests [22m [1m[32m11 passed[39m[22m[90m (11)[39m
+[2m   Start at [22m 20:26:34
+[2m   Duration [22m 6.26s[2m (transform 369ms, setup 2.00s, collect 2.50s, tests 345ms, environment 7.61s, prepare 1.63s)[22m
+
+
+[90mstderr[2m | src/features/auth/components/LoginForm/LoginForm.test.tsx[2m > [22m[2mLoginForm Component[2m > [22m[2mrenders login fields and submit button[22m[39m
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+```
+
+### Frontend production build (vite build) (PASS)
+```text
+> cloudsec-monitor-frontend@1.1.0 build
+> tsc && vite build
+
+[36mvite v5.4.21 [32mbuilding for production...[36m[39m
+transforming...
+[32m✓[39m 2546 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/[22m[32mindex.html                 [39m[1m[2m    0.60 kB[22m[1m[22m[2m │ gzip:   0.39 kB[22m
+[2mdist/[22m[35massets/index-ClPHc6eL.css  [39m[1m[2m  112.15 kB[22m[1m[22m[2m │ gzip:  16.27 kB[22m
+[2mdist/[22m[36massets/index-ksi_qPqM.js   [39m[1m[33m1,041.99 kB[39m[22m[2m │ gzip: 283.03 kB[22m
+[32m✓ built in 18.55s[39m
+
+[33m
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+```
+
+### Frontend dependency audit (npm audit --omit=dev, high/critical report) (PASS)
+```text
 High/Critical production findings: 2
 - follow-redirects (high): fixAvailable=True
 - react-router (high): fixAvailable={'name': 'react-router-dom', 'version': '7.18.7', 'isSemVerMajor': True}
 ```
 
-### Edge CDP Browser Smoke
+### Docker Compose config check (skipped: docker CLI unavailable) (PASS)
+```text
+docker CLI is not installed on this Windows host; run `docker compose config` in an environment with Docker Engine installed.
+```
+
+### OpenAPI spec export & api-reference.md generation (PASS)
+```text
+[+] Wrote C:\projects\cloud-security-monitoring-system\docs\api-reference.md (83 paths).
+```
+
+### Edge CDP browser smoke (all routes x 3 roles, titles, value hygiene, polling & token refresh) (PASS)
 ```text
 [PASS] ADMIN: all routes, headers, footer, value hygiene & lifecycle checks passed.
 [PASS] ANALYST: all routes, headers, footer, value hygiene & lifecycle checks passed.

@@ -158,7 +158,7 @@ export const Incidents: React.FC = () => {
           >
             <option value="">All SLA Statuses</option>
             <option value="ON_TRACK">On Track</option>
-            <option value="AT_RISK">At Risk (&lt;30m)</option>
+            <option value="AT_RISK">At Risk</option>
             <option value="BREACHED">Breached</option>
           </select>
 

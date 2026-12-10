@@ -70,7 +70,7 @@ export const IncidentBoard: React.FC<IncidentBoardProps> = ({
       try {
         await apiClient.patch(`/api/incidents/${data.id}/status`, {
           status: targetColumn,
-          message: `Moved via Kanban to ${targetColumn}`,
+          note: `Moved via Kanban to ${targetColumn}`,
         });
         addToast({
           type: 'success',

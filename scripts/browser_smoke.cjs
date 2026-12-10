@@ -175,6 +175,38 @@ async function verifyRole(browser, baseUrl, creds) {
       if (inspection.unhandledRejections.length > 0) {
         throw new Error(`[${creds.role}] Route ${route.path}: unhandled rejections: ${inspection.unhandledRejections.join('; ')}`);
       }
+
+      // Exercise interactive controls on key pages
+      if (creds.role === 'ADMIN') {
+        if (route.path === '/workflows') {
+          await page.evaluate(() => {
+            for (const label of ['Escalation Ladder', 'Workflow Lifecycle', 'SLA Targets']) {
+              const btn = Array.from(document.querySelectorAll('button')).find((b) => b.textContent.includes(label));
+              if (btn) btn.click();
+            }
+          });
+          await sleep(400);
+        } else if (route.path === '/users') {
+          await page.evaluate(() => {
+            for (const label of ['Teams', 'Shifts', 'Users & Roles']) {
+              const btn = Array.from(document.querySelectorAll('button')).find((b) => b.textContent.includes(label));
+              if (btn) btn.click();
+            }
+          });
+          await sleep(600);
+        } else if (route.path === '/risk') {
+          const hasRisk = await page.evaluate(() => document.body.innerText.includes('Factor Breakdown'));
+          if (!hasRisk) {
+            throw new Error('[ADMIN] Expected /risk page to render Factor Breakdown panel');
+          }
+        } else if (route.path === '/assets') {
+          await page.evaluate(() => {
+            const row = document.querySelector('tbody tr');
+            if (row) row.click();
+          });
+          await sleep(500);
+        }
+      }
     }
 
     // Verify ADMIN-only route blocks VIEWER/ANALYST cleanly

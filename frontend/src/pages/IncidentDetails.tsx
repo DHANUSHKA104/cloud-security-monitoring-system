@@ -83,14 +83,31 @@ export const IncidentDetails: React.FC = () => {
 
   const canExecutePlaybook = user?.role === 'ANALYST' || user?.role === 'ADMIN';
 
-  // Circular SLA Countdown calculations
-  const totalSlaSeconds = 3600; // default 60m SLA window
+  // Circular SLA Countdown calculations (priority-aware and closed-state aware)
+  const isClosed = incident.status === 'RESOLVED' || incident.status === 'CLOSED';
+  const priorityWindowFallback: Record<string, number> = { P1: 900, P2: 3600, P3: 14400, P4: 86400 };
+  const computedWindowSec =
+    incident.createdAt && incident.slaDueAt
+      ? Math.round((new Date(incident.slaDueAt).getTime() - new Date(incident.createdAt).getTime()) / 1000)
+      : 0;
+  const totalSlaSeconds = computedWindowSec > 0 ? computedWindowSec : (priorityWindowFallback[incident.priority] || 3600);
   const remainingSeconds = Math.max(incident.timeRemainingSeconds ?? 0, 0);
-  const slaPct = Math.min(Math.max((remainingSeconds / totalSlaSeconds) * 100, 0), 100);
+  const slaPct = isClosed
+    ? 100
+    : Math.min(Math.max((remainingSeconds / totalSlaSeconds) * 100, 0), 100);
   const ringRadius = 20;
   const circumference = 2 * Math.PI * ringRadius;
   const strokeDashoffset = circumference - (slaPct / 100) * circumference;
-  const ringColor = remainingSeconds < 600 ? '#ef4444' : remainingSeconds < 1800 ? '#f59e0b' : '#10b981';
+  const isClosedLate = incident.slaState === 'BREACHED' || incident.slaState === 'RESOLVED_LATE';
+  const ringColor = isClosed
+    ? isClosedLate
+      ? '#ef4444'
+      : '#10b981'
+    : remainingSeconds <= 0 || incident.slaState === 'BREACHED'
+    ? '#ef4444'
+    : incident.slaState === 'AT_RISK'
+    ? '#f59e0b'
+    : '#10b981';
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
@@ -119,13 +136,19 @@ export const IncidentDetails: React.FC = () => {
                 />
               </svg>
               <span className="absolute text-[9px] font-mono font-bold text-gray-200">
-                {Math.round(remainingSeconds / 60)}m
+                {isClosed ? 'DONE' : `${Math.round(remainingSeconds / 60)}m`}
               </span>
             </div>
             <div>
               <div className="text-[10px] text-gray-500 uppercase font-semibold">SLA Window</div>
               <div className="text-xs font-mono font-bold text-gray-200">
-                {remainingSeconds > 0 ? `${Math.floor(remainingSeconds / 60)}m left` : 'BREACHED'}
+                {isClosed
+                  ? isClosedLate
+                    ? 'Closed · SLA Breached'
+                    : 'Closed · In SLA'
+                  : remainingSeconds > 0
+                  ? `${Math.floor(remainingSeconds / 60)}m left`
+                  : 'BREACHED'}
               </div>
             </div>
           </div>
