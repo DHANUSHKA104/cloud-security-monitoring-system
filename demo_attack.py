@@ -92,7 +92,7 @@ def run_attack_demo(attacker_ip):
         sys.exit(1)
 
     print("=" * 72)
-    print(f"SentinelCore SIEM: Simulated Attack Pipeline Demo (IP={attacker_ip})")
+    print(f"CloudSec Monitor: Simulated Attack Pipeline Demo (IP={attacker_ip})")
     print("=" * 72)
 
     if get_admin_token():
@@ -107,49 +107,49 @@ def run_attack_demo(attacker_ip):
     ])
     print(f" -> Asset {asset_id} synced & scanned.")
 
-    print(f"\n[Step 1] Sending 5 SSH Failed Login events from {attacker_ip} (within 120s window)...")
+    print(f"\n[Step 1] Sending 5 SSH Failed Login events from {attacker_ip} (source=SIMULATED, within 120s window)...")
     for i in range(1, 6):
         payload = {
             "eventType": "AUTH_LOGIN_FAILED",
-            "source": "LINUX_AUTH_LOG",
+            "source": "SIMULATED",
             "severity": "MEDIUM",
             "sourceIp": attacker_ip,
             "username": TARGET_USER,
             "hostName": TARGET_HOST,
             "correlationKey": f"{TARGET_USER}@{TARGET_HOST}",
-            "rawPayload": json.dumps({"attempt": i, "msg": f"Failed password for {TARGET_USER} from {attacker_ip} port 45100 ssh2"})
+            "rawPayload": json.dumps({"simulated": True, "attempt": i, "msg": f"Failed password for {TARGET_USER} from {attacker_ip} port 45100 ssh2"})
         }
         st, _ = send_api("/api/events", method="POST", data=payload)
-        print(f"  [{i}/5] AUTH_LOGIN_FAILED -> HTTP {st}")
+        print(f"  [{i}/5] AUTH_LOGIN_FAILED (SIMULATED) -> HTTP {st}")
         time.sleep(0.15)
 
     st, alerts = send_api("/api/alerts")
     for a in alerts.get("content", [])[:3]:
-        print(f" -> [ALERT] {a.get('ruleCode')} | {a.get('severity')} | Count={a.get('eventCount')} | Incident={a.get('incidentId')}")
+        print(f" -> [ALERT] {a.get('ruleCode')} | {a.get('severity')} | Source={a.get('source')} | Count={a.get('eventCount')} | Incident={a.get('incidentId')}")
 
     print(f"\n[Step 2] Sending SSH Successful Login from quarantined IP {attacker_ip}...")
     st, ev_s = send_api("/api/events", method="POST", data={
         "eventType": "AUTH_LOGIN_SUCCESS",
-        "source": "LINUX_AUTH_LOG",
+        "source": "SIMULATED",
         "severity": "INFO",
         "sourceIp": attacker_ip,
         "username": TARGET_USER,
         "hostName": TARGET_HOST,
         "correlationKey": f"{TARGET_USER}@{TARGET_HOST}",
-        "rawPayload": json.dumps({"msg": f"Accepted password for {TARGET_USER} from {attacker_ip}"})
+        "rawPayload": json.dumps({"simulated": True, "msg": f"Accepted password for {TARGET_USER} from {attacker_ip}"})
     })
     print(f" -> Ingested AUTH_LOGIN_SUCCESS (HTTP {st}, blockedSource={ev_s.get('blockedSource')})")
 
     print(f"\n[Step 3] Sending Sudo Privilege Escalation on {TARGET_HOST}...")
     st, _ = send_api("/api/events", method="POST", data={
         "eventType": "PRIVILEGE_ELEVATION",
-        "source": "LINUX_AUTH_LOG",
+        "source": "SIMULATED",
         "severity": "HIGH",
         "sourceIp": None,
         "username": TARGET_USER,
         "hostName": TARGET_HOST,
         "correlationKey": f"{TARGET_USER}@{TARGET_HOST}",
-        "rawPayload": json.dumps({"command": "/bin/bash", "action": "sudo_elevation"})
+        "rawPayload": json.dumps({"simulated": True, "command": "/bin/bash", "action": "sudo_elevation"})
     })
     print(f" -> Ingested PRIVILEGE_ELEVATION (HTTP {st})")
 

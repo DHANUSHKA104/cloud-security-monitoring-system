@@ -54,7 +54,7 @@ def load_dotenv_key(key_name, default=None):
 class SentinelAgent:
     def __init__(self, backend_url="http://127.0.0.1:8080", agent_key=None,
                  log_path=None, hostname=None, spool_dir="agent_spool",
-                 include_demo_packages=False):
+                 include_demo_packages=False, source_override="LINUX_AUTH_LOG"):
         self.backend_url = backend_url.rstrip("/")
         self.agent_key = agent_key or load_dotenv_key("AGENT_API_KEY")
         if not self.agent_key:
@@ -62,6 +62,7 @@ class SentinelAgent:
 
         self.hostname = hostname or socket.gethostname()
         self.include_demo_packages = include_demo_packages
+        self.default_source = (source_override or "LINUX_AUTH_LOG").strip().upper()
         self.spool_dir = spool_dir
         os.makedirs(self.spool_dir, exist_ok=True)
         self.spool_file = os.path.join(self.spool_dir, "spool.jsonl")
@@ -205,6 +206,7 @@ class SentinelAgent:
         if not line or line.startswith("#"):
             return None
 
+        source = "SIMULATED" if line.startswith("[SIMULATED]") else self.default_source
         now_iso = datetime.now(timezone.utc).isoformat()
         event_id = self.generate_event_id(dev, ino, offset)
 
@@ -214,7 +216,7 @@ class SentinelAgent:
             return {
                 "id": event_id,
                 "eventType": "AUTH_LOGIN_FAILED",
-                "source": "LINUX_AUTH_LOG",
+                "source": source,
                 "severity": "MEDIUM",
                 "sourceIp": source_ip,
                 "username": username,
@@ -230,7 +232,7 @@ class SentinelAgent:
             return {
                 "id": event_id,
                 "eventType": "AUTH_LOGIN_SUCCESS",
-                "source": "LINUX_AUTH_LOG",
+                "source": source,
                 "severity": "INFO",
                 "sourceIp": source_ip,
                 "username": username,
@@ -242,11 +244,11 @@ class SentinelAgent:
 
         m_sudo = SUDO_REGEX.search(line)
         if m_sudo:
-            username, command = m_sudo.group(1), m_sudo.group(2)
+            username, command = m_sudo.group(1), m_sudo.group(2).strip()
             return {
                 "id": event_id,
                 "eventType": "PRIVILEGE_ELEVATION",
-                "source": "LINUX_AUTH_LOG",
+                "source": source,
                 "severity": "HIGH",
                 "sourceIp": None,
                 "username": username,
@@ -370,11 +372,12 @@ class SentinelAgent:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="SentinelCore SIEM Tracking Agent")
+    parser = argparse.ArgumentParser(description="CloudSec Monitor Tracking Agent")
     parser.add_argument("--url", default="http://127.0.0.1:8080", help="SIEM Backend URL")
     parser.add_argument("--key", default=None, help="X-Agent-Key secret (defaults to AGENT_API_KEY env/.env)")
     parser.add_argument("--log", default=None, help="Path to log file to tail")
     parser.add_argument("--host", default=None, help="Custom hostname identity")
+    parser.add_argument("--source", default="LINUX_AUTH_LOG", help="Event source tag (default: LINUX_AUTH_LOG)")
     parser.add_argument("--demo-packages", action="store_true", help="Include sample Ubuntu packages on non-Linux hosts for demo")
     args = parser.parse_args()
 
@@ -383,6 +386,7 @@ if __name__ == "__main__":
         agent_key=args.key,
         log_path=args.log,
         hostname=args.host,
-        include_demo_packages=args.demo_packages
+        include_demo_packages=args.demo_packages,
+        source_override=args.source,
     )
     agent.run()
