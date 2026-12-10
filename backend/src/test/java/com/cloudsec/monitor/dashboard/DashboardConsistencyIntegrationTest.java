@@ -67,10 +67,13 @@ class DashboardConsistencyIntegrationTest {
                 DELETE FROM incident_playbook_executions;
                 DELETE FROM incident_events;
                 DELETE FROM incidents;
+                DELETE FROM agents;
                 DELETE FROM assets;
+                DELETE FROM refresh_tokens;
                 DELETE FROM shifts;
                 DELETE FROM user_skills;
                 DELETE FROM team_members;
+                UPDATE ip_allowlist SET created_by = NULL;
                 """);
     }
 

@@ -256,7 +256,7 @@ public class DashboardService {
     }
 
     private boolean isBreached(Incident inc, Instant now) {
-        return inc.getSlaDueAt() != null && now.isAfter(inc.getSlaDueAt());
+        return inc.getSlaDueAt() != null && Duration.between(now, inc.getSlaDueAt()).getSeconds() <= 0;
     }
 
     private boolean isAtRisk(Incident inc, Instant now) {
@@ -327,10 +327,12 @@ public class DashboardService {
         List<User> analysts = userRepository.findByRole(Role.ANALYST);
         List<Incident> openIncidents = incidentRepository.findByStatusNotIn(CLOSED_STATUSES);
 
-        // Collect all distinct assignees among open incidents
+        // Collect all active analysts plus any distinct assignees still holding open incidents
         Map<UUID, User> userMap = new HashMap<>();
         for (User a : analysts) {
-            userMap.put(a.getId(), a);
+            if (a.isActive()) {
+                userMap.put(a.getId(), a);
+            }
         }
         for (Incident inc : openIncidents) {
             if (inc.getAssignee() != null) {
