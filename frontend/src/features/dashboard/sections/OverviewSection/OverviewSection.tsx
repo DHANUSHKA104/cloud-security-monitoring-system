@@ -8,6 +8,10 @@ interface OverviewSectionProps {
 }
 
 export const OverviewSection: React.FC<OverviewSectionProps> = ({ summary }) => {
+  const compliance = summary?.slaCompliancePct;
+  const mttr = summary?.mttrMinutes;
+  const mtta = summary?.mttaMinutes;
+
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
@@ -25,24 +29,22 @@ export const OverviewSection: React.FC<OverviewSectionProps> = ({ summary }) => 
         />
         <StatsCard
           label="SLA Compliance"
-          value={`${(summary?.slaCompliancePct ?? 100).toFixed(1)}%`}
-          subtext="Last 30-day resolution rate"
+          value={compliance !== null && compliance !== undefined ? `${compliance.toFixed(1)}%` : '-'}
+          subtext="Last 30-day within-SLA rate"
           tone={
-            (summary?.slaCompliancePct ?? 100) >= 90
+            compliance === null || compliance === undefined
+              ? 'default'
+              : compliance >= 90
               ? 'success'
-              : (summary?.slaCompliancePct ?? 100) >= 75
+              : compliance >= 75
               ? 'warning'
               : 'danger'
           }
         />
         <StatsCard
           label="MTTR (30 Days)"
-          value={`${(summary?.mttrMinutes ?? 0).toFixed(0)}m`}
-          subtext={
-            summary?.mttaMinutes !== undefined
-              ? `Mean resolve · Ack: ${summary.mttaMinutes.toFixed(1)}m`
-              : 'Mean time to resolve'
-          }
+          value={mttr !== null && mttr !== undefined ? `${mttr.toFixed(1)}m` : '-'}
+          subtext={`Mean resolve · Ack: ${mtta !== null && mtta !== undefined ? `${mtta.toFixed(1)}m` : '-'}`}
           tone="default"
         />
         <ThreatGauge
@@ -51,7 +53,7 @@ export const OverviewSection: React.FC<OverviewSectionProps> = ({ summary }) => 
         />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <StatsCard
           label="Monitored Assets"
           value={summary?.totalAssets ?? 0}
@@ -74,7 +76,13 @@ export const OverviewSection: React.FC<OverviewSectionProps> = ({ summary }) => 
           label="SLA At Risk"
           value={summary?.atRiskCount ?? 0}
           subtext={`${summary?.breachedCount ?? 0} breached deadline`}
-          tone={summary?.atRiskCount ? 'warning' : 'default'}
+          tone={summary?.breachedCount ? 'danger' : summary?.atRiskCount ? 'warning' : 'default'}
+        />
+        <StatsCard
+          label="Open Incident Load"
+          value={Math.round(summary?.openIncidentLoad ?? 0)}
+          subtext="Priority-weighted open pipeline"
+          tone="default"
         />
       </div>
     </div>

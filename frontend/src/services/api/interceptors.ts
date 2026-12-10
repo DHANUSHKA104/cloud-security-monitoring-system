@@ -63,7 +63,13 @@ export function setupInterceptors() {
           return new Promise((resolve, reject) => {
             failedQueue.push({ resolve, reject });
           })
-            .then(() => rawAxiosInstance(originalRequest))
+            .then(() => {
+              const refreshed = tokenManager.get();
+              if (refreshed && originalRequest.headers) {
+                originalRequest.headers.Authorization = `Bearer ${refreshed}`;
+              }
+              return rawAxiosInstance(originalRequest);
+            })
             .catch((err) => Promise.reject(err));
         }
 
@@ -80,6 +86,9 @@ export function setupInterceptors() {
 
           const { accessToken, expiresIn } = refreshRes.data;
           tokenManager.set(accessToken, expiresIn);
+          if (accessToken && originalRequest.headers) {
+            originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+          }
           processQueue(null);
           return rawAxiosInstance(originalRequest);
         } catch (refreshErr) {

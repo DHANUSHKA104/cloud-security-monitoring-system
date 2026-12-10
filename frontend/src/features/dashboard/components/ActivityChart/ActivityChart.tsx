@@ -33,7 +33,7 @@ export const ActivityChart: React.FC<ActivityChartProps> = ({ trends }) => {
       <div className="flex items-center justify-between mb-4">
         <div>
           <h3 className="text-sm font-semibold text-gray-200">Incident Ingestion Trend</h3>
-          <p className="text-[11px] text-gray-400">Security event frequency over time</p>
+          <p className="text-[11px] text-gray-400">Incidents created over time (UTC)</p>
         </div>
 
         <div className="flex items-center gap-1 bg-gray-950 p-1 rounded-md border border-gray-800">

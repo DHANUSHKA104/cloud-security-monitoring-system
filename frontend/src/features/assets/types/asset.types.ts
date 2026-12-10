@@ -53,6 +53,15 @@ export interface AssetFilters {
   sort?: string;
 }
 
+export interface AssetPackageItem {
+  id: string;
+  packageName: string;
+  cveProduct: string;
+  installedVersion: string;
+  architecture: string;
+  lastScannedAt?: string;
+}
+
 export interface CreateAssetPayload {
   code: string;
   name: string;

@@ -130,9 +130,11 @@ export interface DashboardSummary {
   p1Open: number;
   threatScore: number;
   threatLevel: ThreatLevel;
-  slaCompliancePct: number;
-  mttrMinutes: number;
-  mttaMinutes?: number;
+  openIncidentLoad: number;
+  threatThresholds?: Record<ThreatLevel, [number, number]>;
+  slaCompliancePct: number | null;
+  mttrMinutes: number | null;
+  mttaMinutes?: number | null;
   atRiskCount: number;
   breachedCount: number;
   totalAssets?: number;
@@ -191,6 +193,8 @@ export interface ResolutionStat {
 
 export interface Insights {
   available: boolean;
+  engineSource?: 'FASTAPI' | 'LOCAL_FALLBACK';
+  anomalyMetric?: string;
   volumeAnomalies: VolumeAnomaly[];
   coverageGaps: CoverageGap[];
   resolutionStats: ResolutionStat[];

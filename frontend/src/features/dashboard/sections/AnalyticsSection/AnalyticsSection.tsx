@@ -1,6 +1,7 @@
 import React from 'react';
 import { DashboardTrends, AnalystWorkload, Insights } from '@/types/models.types';
 import { ActivityChart } from '../../components/ActivityChart';
+import { formatUtcTime } from '@/utils/formatters/dateFormatter';
 
 interface AnalyticsSectionProps {
   trends?: DashboardTrends;
@@ -52,34 +53,44 @@ export const AnalyticsSection: React.FC<AnalyticsSectionProps> = ({
         </div>
       </div>
 
-      {/* Insights Panel (Shown when available) */}
-      {insights?.available && (
+      {/* Insights Panel */}
+      {insights && (
         <div className="lg:col-span-3 p-4 rounded-lg bg-gray-900 border border-blue-900/40 shadow-sm">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  insights.engineSource === 'FASTAPI' && insights.available
+                    ? 'bg-emerald-400 animate-pulse'
+                    : 'bg-amber-400'
+                }`}
+              ></span>
               <h3 className="text-sm font-semibold text-gray-200">
-                Statistical Intelligence & Anomaly Insights
+                Incident Volume Anomalies (hourly incidents, 7-day baseline)
               </h3>
             </div>
-            <span className="text-[10px] text-gray-400 font-mono">FastAPI Analytics Engine</span>
+            <span className="text-[10px] text-gray-400 font-mono">
+              {insights.engineSource === 'FASTAPI' && insights.available
+                ? 'FastAPI analytics'
+                : 'Local statistical fallback'}
+            </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Volume Anomalies */}
             <div className="p-3 rounded bg-gray-950 border border-gray-800">
               <div className="text-xs font-medium text-amber-400 mb-1">
-                Volume Anomalies (Z-Score &gt; 2.0)
+                {insights.anomalyMetric || 'Hourly incident volume anomalies (Z-Score > 2.0 vs 7-day baseline)'}
               </div>
               {insights.volumeAnomalies.length === 0 ? (
-                <p className="text-[11px] text-gray-500">No volume spikes exceeding baseline</p>
+                <p className="text-[11px] text-gray-500">No hourly incident spikes exceeding 7-day baseline</p>
               ) : (
                 <div className="space-y-1">
                   {insights.volumeAnomalies.map((va, idx) => (
                     <div key={idx} className="text-[11px] text-gray-300 flex justify-between">
-                      <span>Window: {va.windowStart}</span>
+                      <span>Window: {formatUtcTime(va.windowStart)}</span>
                       <span className="font-mono text-red-400 font-semibold">
-                        {va.count} events (z={va.zScore.toFixed(1)})
+                        {va.count} incidents (z={va.zScore.toFixed(1)})
                       </span>
                     </div>
                   ))}

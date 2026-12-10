@@ -18,6 +18,7 @@ import {
   LogExplorer,
   AlertWorkbench,
   Vulnerabilities,
+  RiskScoring,
   Blocklist,
   KnowledgeBase,
   NotFound,
@@ -82,6 +83,10 @@ export const routesConfig: RouteObject[] = [
           {
             path: ROUTES.VULNERABILITIES,
             element: <Vulnerabilities />,
+          },
+          {
+            path: ROUTES.RISK,
+            element: <RiskScoring />,
           },
           {
             path: ROUTES.BLOCKLIST,

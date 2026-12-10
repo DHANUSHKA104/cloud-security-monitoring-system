@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
-import { Asset } from '../types/asset.types';
+import { Asset, AssetPackageItem } from '../types/asset.types';
+import { assetService } from '../services/assetService';
 import { Link } from 'react-router-dom';
 import { ROUTES } from '@/constants/routes.constants';
+import { formatDateTime } from '@/utils/formatters/dateFormatter';
 
 interface AssetDrawerProps {
   open: boolean;
@@ -22,6 +24,32 @@ export const AssetDrawer: React.FC<AssetDrawerProps> = ({
   onDelete,
   isAdmin,
 }) => {
+  const [packages, setPackages] = useState<AssetPackageItem[]>([]);
+  const [packagesLoading, setPackagesLoading] = useState(false);
+
+  useEffect(() => {
+    if (!open || !asset?.id) {
+      setPackages([]);
+      return;
+    }
+    let cancelled = false;
+    setPackagesLoading(true);
+    assetService
+      .getAssetPackages(asset.id)
+      .then((res) => {
+        if (!cancelled) setPackages(Array.isArray(res) ? res : []);
+      })
+      .catch(() => {
+        if (!cancelled) setPackages([]);
+      })
+      .finally(() => {
+        if (!cancelled) setPackagesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, asset?.id]);
+
   if (!asset) return null;
 
   const getCriticalityBadge = (crit: string) => {
@@ -114,7 +142,7 @@ export const AssetDrawer: React.FC<AssetDrawerProps> = ({
           <div className="p-3.5 bg-gray-900/40 rounded-lg border border-gray-800">
             <span className="text-xs text-gray-400 block mb-1">First Registered</span>
             <span className="text-sm text-gray-300">
-              {new Date(asset.createdAt).toLocaleString()}
+              {formatDateTime(asset.createdAt)}
             </span>
           </div>
         </div>
@@ -125,6 +153,47 @@ export const AssetDrawer: React.FC<AssetDrawerProps> = ({
           <span className="text-xs font-mono text-gray-200 break-all select-all block bg-gray-950 p-2.5 rounded border border-gray-800">
             {asset.resourceId || 'N/A'}
           </span>
+        </div>
+
+        {/* Synced Installed Packages */}
+        <div className="p-4 bg-gray-900/40 rounded-lg border border-gray-800 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-gray-300">
+              Synced Installed Packages ({packages.length})
+            </span>
+            <Link
+              to={ROUTES.VULNERABILITIES}
+              className="text-[11px] text-purple-300 hover:text-purple-200 underline"
+            >
+              View CVE Findings &rarr;
+            </Link>
+          </div>
+          {packagesLoading ? (
+            <p className="text-xs text-gray-500">Loading package inventory...</p>
+          ) : packages.length === 0 ? (
+            <p className="text-xs text-gray-500">
+              No packages reported yet by endpoint agent.
+            </p>
+          ) : (
+            <div className="max-h-40 overflow-y-auto divide-y divide-gray-800 rounded border border-gray-800 bg-gray-950">
+              {packages.map((pkg) => (
+                <div key={pkg.id} className="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                  <div>
+                    <span className="font-mono text-gray-200">{pkg.packageName}</span>
+                    <span className="ml-2 text-[10px] text-gray-500">({pkg.cveProduct})</span>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-mono text-cyan-300 text-[11px]">
+                      {pkg.installedVersion} <span className="text-gray-500">· {pkg.architecture}</span>
+                    </div>
+                    <div className="text-[10px] text-gray-500 font-mono">
+                      Scanned: {formatDateTime(pkg.lastScannedAt)}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Incident Cross-reference */}

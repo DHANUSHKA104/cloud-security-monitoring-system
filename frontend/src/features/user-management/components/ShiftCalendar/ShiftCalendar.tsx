@@ -302,7 +302,7 @@ export const ShiftCalendar: React.FC = () => {
                 <div className="w-2 h-2 rounded-full bg-emerald-400"></div>
                 <span className="font-medium">{s.userName}</span>
                 <span className="text-[10px] text-gray-400 font-mono">
-                  Until {new Date(s.endsAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  Until {formatDateTime(s.endsAt)}
                 </span>
                 <button
                   type="button"

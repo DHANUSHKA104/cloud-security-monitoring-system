@@ -10,6 +10,7 @@ export * from './Assets';
 export * from './LogExplorer';
 export * from './AlertWorkbench';
 export * from './Vulnerabilities';
+export * from './RiskScoring';
 export * from './Blocklist';
 export * from './KnowledgeBase';
 export * from './NotFound';

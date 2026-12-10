@@ -14,7 +14,7 @@ export const ThreatGauge: React.FC<ThreatGaugeProps> = ({ score, level }) => {
     CRITICAL: { ring: 'stroke-red-500', badge: 'bg-red-950 text-red-400 border-red-800', text: 'text-red-400' },
   };
 
-  const percentage = Math.min(Math.max((score / 60) * 100, 5), 100);
+  const percentage = score <= 0 ? 0 : Math.min(Math.max(score, 3), 100);
 
   return (
     <div className="p-4 rounded-lg bg-gray-900 border border-gray-800 shadow-sm flex flex-col justify-between">
@@ -26,8 +26,8 @@ export const ThreatGauge: React.FC<ThreatGaugeProps> = ({ score, level }) => {
       </div>
 
       <div className="flex items-baseline gap-2 mt-3">
-        <span className={`text-3xl font-bold font-mono ${levelColors[level].text}`}>{score}</span>
-        <span className="text-xs text-gray-400">weighted score</span>
+        <span className={`text-3xl font-bold font-mono ${levelColors[level].text}`}>{Math.round(score)}</span>
+        <span className="text-xs text-gray-400">/ 100 Org Threat Index</span>
       </div>
 
       {/* Progress meter */}
@@ -48,9 +48,9 @@ export const ThreatGauge: React.FC<ThreatGaugeProps> = ({ score, level }) => {
 
       <div className="flex justify-between text-[10px] text-gray-500 mt-1">
         <span>0 LOW</span>
-        <span>10 ELEV</span>
-        <span>25 HIGH</span>
-        <span>50+ CRIT</span>
+        <span>25 ELEV</span>
+        <span>50 HIGH</span>
+        <span>75+ CRIT</span>
       </div>
     </div>
   );

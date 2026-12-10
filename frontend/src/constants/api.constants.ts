@@ -62,6 +62,7 @@ export const API_ENDPOINTS = {
     BASE: '/assets',
     BY_ID: (id: string) => `/assets/${id}`,
     BY_CODE: (code: string) => `/assets/code/${code}`,
+    PACKAGES: (id: string) => `/assets/${id}/packages`,
     STATS: '/assets/stats',
   },
   // Playbooks

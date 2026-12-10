@@ -25,6 +25,7 @@ import {
 } from '@/features/dashboard';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { formatUtcTimeSeconds } from '@/utils/formatters/dateFormatter';
 
 const STATUS_COLORS: Record<string, string> = {
   OPEN: '#ef4444',
@@ -79,7 +80,7 @@ export const Dashboard: React.FC = () => {
     .slice()
     .reverse()
     .map((m) => ({
-      time: new Date(m.recordedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      time: formatUtcTimeSeconds(m.recordedAt),
       cpu: m.cpuPercent,
       ram: m.ramPercent,
       disk: m.diskPercent,
@@ -106,6 +107,8 @@ export const Dashboard: React.FC = () => {
     <div className="space-y-6">
       <DashboardHeader
         threatLevel={summary?.threatLevel}
+        breachedCount={summary?.breachedCount ?? 0}
+        atRiskCount={summary?.atRiskCount ?? 0}
         onRefresh={refetchAll}
         loading={isLoading}
       />
@@ -248,8 +251,8 @@ export const Dashboard: React.FC = () => {
         <div className="p-4 rounded-lg bg-gray-900 border border-gray-800 shadow-sm">
           <div className="flex items-center justify-between mb-3">
             <div>
-              <h3 className="text-sm font-semibold text-gray-200">Organization Threat Risk Trend</h3>
-              <p className="text-[11px] text-gray-400">Tier-weighted asset exposure index snapshots (0–100)</p>
+              <h3 className="text-sm font-semibold text-gray-200">Organization Threat Risk Trend (UTC)</h3>
+              <p className="text-[11px] text-gray-400">Tier-weighted asset exposure index snapshots (0–100, UTC)</p>
             </div>
             <span className="px-2 py-0.5 rounded text-xs font-mono font-bold bg-purple-950/60 text-purple-300 border border-purple-800/40">
               Current: {orgThreatIndex}/100
@@ -279,11 +282,11 @@ export const Dashboard: React.FC = () => {
       <div className="p-4 rounded-lg bg-gray-900 border border-gray-800 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
-            <h3 className="text-sm font-semibold text-gray-200">Host Telemetry (CPU &amp; RAM)</h3>
+            <h3 className="text-sm font-semibold text-gray-200">Host Telemetry (CPU &amp; RAM · UTC)</h3>
             <p className="text-[11px] text-gray-400">
               {latestMetric
                 ? `${latestMetric.hostname} · CPU ${latestMetric.cpuPercent.toFixed(1)}% · RAM ${latestMetric.ramPercent.toFixed(1)}% · Disk ${latestMetric.diskPercent.toFixed(1)}%`
-                : 'Live OSHI host resource utilization sampled every 60s'}
+                : 'Live OSHI host resource utilization sampled every 60s (UTC)'}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -331,7 +334,12 @@ export const Dashboard: React.FC = () => {
         </div>
       </div>
 
-      <AlertsSection atRisk={atRisk} feed={feed} />
+      <AlertsSection
+        atRisk={atRisk}
+        feed={feed}
+        breachedCount={summary?.breachedCount ?? 0}
+        atRiskCount={summary?.atRiskCount ?? 0}
+      />
     </div>
   );
 };

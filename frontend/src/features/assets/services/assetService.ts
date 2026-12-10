@@ -4,6 +4,7 @@ import { PageResponse } from '@/types';
 import {
   Asset,
   AssetFilters,
+  AssetPackageItem,
   AssetStats,
   CreateAssetPayload,
   UpdateAssetPayload,
@@ -20,6 +21,9 @@ export const assetService = {
 
   getAssetByCode: (code: string) =>
     apiClient.get<Asset>(API_ENDPOINTS.ASSETS.BY_CODE(code)),
+
+  getAssetPackages: (id: string) =>
+    apiClient.get<AssetPackageItem[]>(API_ENDPOINTS.ASSETS.PACKAGES(id)),
 
   getAssetStats: () =>
     apiClient.get<AssetStats>(API_ENDPOINTS.ASSETS.STATS),

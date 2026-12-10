@@ -3,6 +3,7 @@ import { playbookService } from '../services/playbookService';
 import { IncidentPlaybookStatus, StepExecutionDetail } from '../types/playbook.types';
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/contexts/AuthContext';
+import { formatDateTime } from '@/utils/formatters/dateFormatter';
 
 interface PlaybookChecklistProps {
   incidentId: string;
@@ -183,7 +184,7 @@ export const PlaybookChecklist: React.FC<PlaybookChecklistProps> = ({
                       <div className="mt-2 text-[11px] text-emerald-400/90 font-mono flex items-center gap-2">
                         <span>Completed by {step.executedByName || 'Operator'}</span>
                         {step.executedAt && (
-                          <span>at {new Date(step.executedAt).toLocaleTimeString()}</span>
+                          <span>at {formatDateTime(step.executedAt)}</span>
                         )}
                         {step.notes && <span className="text-gray-300">— &ldquo;{step.notes}&rdquo;</span>}
                       </div>

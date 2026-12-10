@@ -2,9 +2,12 @@ import React from 'react';
 import { Button } from '@/components/ui/Button';
 import { useAuthStore } from '@/store/useAuthStore';
 import { getRoleGreeting } from '@/utils/helpers/greetingHelper';
+import { formatUtcTimeSeconds } from '@/utils/formatters/dateFormatter';
 
 interface DashboardHeaderProps {
   threatLevel?: 'LOW' | 'ELEVATED' | 'HIGH' | 'CRITICAL';
+  breachedCount?: number;
+  atRiskCount?: number;
   lastUpdated?: Date;
   onRefresh?: () => void;
   loading?: boolean;
@@ -12,6 +15,8 @@ interface DashboardHeaderProps {
 
 export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   threatLevel = 'LOW',
+  breachedCount = 0,
+  atRiskCount = 0,
   lastUpdated = new Date(),
   onRefresh,
   loading = false,
@@ -19,30 +24,36 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   const { user } = useAuthStore();
   const greeting = getRoleGreeting(user?.fullName, user?.role);
 
-  const threatColorMap = {
-    LOW: {
-      badge: 'border-emerald-500/40 bg-emerald-950/40 text-emerald-300',
-      dot: 'bg-emerald-400',
-      label: 'DEFENSE NORMAL · FORTIFIED',
-    },
-    ELEVATED: {
-      badge: 'border-amber-500/40 bg-amber-950/40 text-amber-300',
-      dot: 'bg-amber-400',
-      label: 'DEFENSE ELEVATED · MONITORING',
-    },
-    HIGH: {
-      badge: 'border-orange-500/40 bg-orange-950/40 text-orange-300',
-      dot: 'bg-orange-400',
-      label: 'DEFENSE HIGH · ESCALATED',
-    },
-    CRITICAL: {
-      badge: 'border-red-500/40 bg-red-950/40 text-red-300',
-      dot: 'bg-red-400',
-      label: 'DEFENSE CRITICAL · ACTIVE ENGAGEMENT',
-    },
-  };
-
-  const currentThreat = threatColorMap[threatLevel] || threatColorMap.LOW;
+  const currentThreat =
+    breachedCount > 0
+      ? {
+          badge: 'border-red-500/40 bg-red-950/40 text-red-300',
+          dot: 'bg-red-400',
+          label: 'ATTENTION: SLA BREACHED',
+        }
+      : threatLevel === 'CRITICAL'
+      ? {
+          badge: 'border-red-500/40 bg-red-950/40 text-red-300',
+          dot: 'bg-red-400',
+          label: 'DEFENSE CRITICAL · ACTIVE ENGAGEMENT',
+        }
+      : threatLevel === 'HIGH'
+      ? {
+          badge: 'border-orange-500/40 bg-orange-950/40 text-orange-300',
+          dot: 'bg-orange-400',
+          label: 'DEFENSE HIGH · ESCALATED',
+        }
+      : atRiskCount > 0 || threatLevel === 'ELEVATED'
+      ? {
+          badge: 'border-amber-500/40 bg-amber-950/40 text-amber-300',
+          dot: 'bg-amber-400',
+          label: 'WATCH · SLA / THREAT MONITORING',
+        }
+      : {
+          badge: 'border-emerald-500/40 bg-emerald-950/40 text-emerald-300',
+          dot: 'bg-emerald-400',
+          label: 'NORMAL · WITHIN SLA',
+        };
 
   return (
     <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#130f24]/95 via-[#1a1435]/90 to-[#0e0b1d]/95 border border-purple-500/25 p-6 sm:p-7 shadow-2xl shadow-purple-950/40 backdrop-blur-xl">
@@ -110,9 +121,9 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           {/* Quick Refresh & Last Updated Controls */}
           <div className="flex items-center gap-3">
             <div className="text-right">
-              <div className="text-[10px] uppercase font-mono text-gray-400">SOC Telemetry Time</div>
+              <div className="text-[10px] uppercase font-mono text-gray-400">SOC Telemetry Time (UTC)</div>
               <div className="text-xs font-mono text-purple-300">
-                {lastUpdated.toLocaleTimeString()}
+                {formatUtcTimeSeconds(lastUpdated.toISOString())}
               </div>
             </div>
             <Button

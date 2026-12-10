@@ -1,12 +1,12 @@
 /**
- * Format ISO string to Indian Standard Time (IST - UTC+05:30)
+ * Format ISO string to Indian Standard Time (IST - UTC+05:30) with explicit zone label
  */
 export function formatDateTime(isoString?: string | null): string {
   if (!isoString) return '-';
   const date = new Date(isoString);
   if (isNaN(date.getTime())) return '-';
 
-  return new Intl.DateTimeFormat('en-IN', {
+  const formatted = new Intl.DateTimeFormat('en-IN', {
     timeZone: 'Asia/Kolkata',
     year: 'numeric',
     month: 'short',
@@ -16,6 +16,42 @@ export function formatDateTime(isoString?: string | null): string {
     second: '2-digit',
     hour12: false,
   }).format(date);
+  return `${formatted} IST`;
+}
+
+/**
+ * Format ISO string as HH:mm UTC
+ */
+export function formatUtcTime(isoString?: string | null): string {
+  if (!isoString) return '-';
+  const date = new Date(isoString);
+  if (isNaN(date.getTime())) return '-';
+
+  const formatted = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'UTC',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(date);
+  return `${formatted} UTC`;
+}
+
+/**
+ * Format ISO string as HH:mm:ss UTC
+ */
+export function formatUtcTimeSeconds(isoString?: string | null): string {
+  if (!isoString) return '-';
+  const date = new Date(isoString);
+  if (isNaN(date.getTime())) return '-';
+
+  const formatted = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'UTC',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).format(date);
+  return `${formatted} UTC`;
 }
 
 /**

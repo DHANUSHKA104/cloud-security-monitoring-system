@@ -7,15 +7,35 @@ import { PlaybookChecklist } from '@/features/playbooks/components/PlaybookCheck
 import { formatDateTime } from '@/utils/formatters/dateFormatter';
 import { ROUTES } from '@/constants/routes.constants';
 import { rawAxiosInstance } from '@/lib/axios';
-import { FileText, Download } from 'lucide-react';
+import { apiClient } from '@/services/api/apiClient';
+import { useQueryClient } from '@tanstack/react-query';
+import { FileText, Download, CheckCircle2 } from 'lucide-react';
 
 export const IncidentDetails: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const { data: rawIncident, isLoading } = useIncident(id || '');
   const incident = (rawIncident as any)?.incident || rawIncident;
   const { data: timeline, refetch: refetchTimeline } = useIncidentTimeline(id || '');
   const [downloading, setDownloading] = useState(false);
+  const [acknowledging, setAcknowledging] = useState(false);
+
+  const handleAcknowledge = async () => {
+    if (!incident) return;
+    setAcknowledging(true);
+    try {
+      await apiClient.post(`/api/incidents/${incident.id}/acknowledge`);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['incidents'] }),
+        refetchTimeline(),
+      ]);
+    } catch (e) {
+      console.error('Failed to acknowledge incident:', e);
+    } finally {
+      setAcknowledging(false);
+    }
+  };
 
   const handleDownload = async (format: 'pdf' | 'csv') => {
     if (!incident) return;
@@ -112,6 +132,17 @@ export const IncidentDetails: React.FC = () => {
 
           {user?.role !== 'VIEWER' && (
             <>
+              {!incident.acknowledgedAt && incident.status !== 'RESOLVED' && incident.status !== 'CLOSED' && (
+                <button
+                  type="button"
+                  onClick={handleAcknowledge}
+                  disabled={acknowledging}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-950/60 hover:bg-emerald-900/60 text-emerald-300 border border-emerald-800/50 text-xs font-semibold transition-colors disabled:opacity-50"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                  {acknowledging ? 'Acknowledging...' : 'Acknowledge'}
+                </button>
+              )}
               <button
                 onClick={() => handleDownload('pdf')}
                 disabled={downloading}

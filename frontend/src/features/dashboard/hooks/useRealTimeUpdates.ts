@@ -7,5 +7,6 @@ export const useRealTimeUpdates = (limit = 30) => {
     queryKey: ['dashboard', 'feed', limit],
     queryFn: () => dashboardService.getFeed(limit),
     refetchInterval: POLL_INTERVAL_MS,
+    refetchIntervalInBackground: false,
   });
 };

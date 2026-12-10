@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { apiClient } from '@/services/api/apiClient';
+import { formatDateTime } from '@/utils/formatters/dateFormatter';
 import { RefreshCw, Search, ShieldAlert, Terminal, Eye, X, Copy, Check } from 'lucide-react';
 
 interface SecurityEvent {
@@ -39,6 +40,18 @@ export const LogExplorer: React.FC = () => {
   const [sourceIp, setSourceIp] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [page, setPage] = useState<number>(0);
+  const [totalPages, setTotalPages] = useState<number>(0);
+  const [totalElements, setTotalElements] = useState<number>(0);
+
+  const handleClearFilters = () => {
+    setEventType('');
+    setSeverity('');
+    setHostName('');
+    setUsername('');
+    setSourceIp('');
+    setSearchQuery('');
+    setPage(0);
+  };
 
   const fetchEvents = useCallback(async () => {
     try {
@@ -54,6 +67,8 @@ export const LogExplorer: React.FC = () => {
 
       const data = await apiClient.get<PageData>(`/api/events?${params.toString()}`);
       setEvents(data.content || []);
+      setTotalPages(data.totalPages || 0);
+      setTotalElements(data.totalElements || 0);
     } catch (e) {
       console.error('Failed to fetch events:', e);
     } finally {
@@ -159,81 +174,94 @@ export const LogExplorer: React.FC = () => {
       </div>
 
       {/* Filter Bar */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 p-4 rounded-xl bg-[#0e0c1f] border border-purple-900/20">
-        <div>
-          <label className="block text-xs font-medium text-slate-400 mb-1">Event Type</label>
-          <select
-            value={eventType}
-            onChange={(e) => setEventType(e.target.value)}
-            className="w-full bg-[#15122b] border border-purple-900/40 rounded-lg px-3 py-1.5 text-sm text-slate-200 focus:outline-none focus:border-violet-500"
-          >
-            <option value="">All Event Types</option>
-            <option value="AUTH_LOGIN_FAILED">AUTH_LOGIN_FAILED</option>
-            <option value="AUTH_LOGIN_SUCCESS">AUTH_LOGIN_SUCCESS</option>
-            <option value="PRIVILEGE_ELEVATION">PRIVILEGE_ELEVATION</option>
-            <option value="SECURITY_BLOCKED_REQUEST">SECURITY_BLOCKED_REQUEST</option>
-            <option value="AUTH_ACCOUNT_LOCKED">AUTH_ACCOUNT_LOCKED</option>
-          </select>
-        </div>
+      <div className="p-4 rounded-xl bg-[#0e0c1f] border border-purple-900/20 space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+          <div>
+            <label className="block text-xs font-medium text-slate-400 mb-1">Event Type</label>
+            <select
+              value={eventType}
+              onChange={(e) => { setEventType(e.target.value); setPage(0); }}
+              className="w-full bg-[#15122b] border border-purple-900/40 rounded-lg px-3 py-1.5 text-sm text-slate-200 focus:outline-none focus:border-violet-500"
+            >
+              <option value="">All Event Types</option>
+              <option value="AUTH_LOGIN_FAILED">AUTH_LOGIN_FAILED</option>
+              <option value="AUTH_LOGIN_SUCCESS">AUTH_LOGIN_SUCCESS</option>
+              <option value="PRIVILEGE_ELEVATION">PRIVILEGE_ELEVATION</option>
+              <option value="SECURITY_BLOCKED_REQUEST">SECURITY_BLOCKED_REQUEST</option>
+              <option value="AUTH_ACCOUNT_LOCKED">AUTH_ACCOUNT_LOCKED</option>
+            </select>
+          </div>
 
-        <div>
-          <label className="block text-xs font-medium text-slate-400 mb-1">Severity</label>
-          <select
-            value={severity}
-            onChange={(e) => setSeverity(e.target.value)}
-            className="w-full bg-[#15122b] border border-purple-900/40 rounded-lg px-3 py-1.5 text-sm text-slate-200 focus:outline-none focus:border-violet-500"
-          >
-            <option value="">All Severities</option>
-            <option value="CRITICAL">Critical</option>
-            <option value="HIGH">High</option>
-            <option value="MEDIUM">Medium</option>
-            <option value="INFO">Info</option>
-          </select>
-        </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-400 mb-1">Severity</label>
+            <select
+              value={severity}
+              onChange={(e) => { setSeverity(e.target.value); setPage(0); }}
+              className="w-full bg-[#15122b] border border-purple-900/40 rounded-lg px-3 py-1.5 text-sm text-slate-200 focus:outline-none focus:border-violet-500"
+            >
+              <option value="">All Severities</option>
+              <option value="CRITICAL">Critical</option>
+              <option value="HIGH">High</option>
+              <option value="MEDIUM">Medium</option>
+              <option value="INFO">Info</option>
+            </select>
+          </div>
 
-        <div>
-          <label className="block text-xs font-medium text-slate-400 mb-1">Host Name</label>
-          <input
-            type="text"
-            placeholder="e.g. linux-prod-01"
-            value={hostName}
-            onChange={(e) => setHostName(e.target.value)}
-            className="w-full bg-[#15122b] border border-purple-900/40 rounded-lg px-3 py-1.5 text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:border-violet-500"
-          />
-        </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-400 mb-1">Host Name</label>
+            <input
+              type="text"
+              placeholder="e.g. linux-prod-01"
+              value={hostName}
+              onChange={(e) => { setHostName(e.target.value); setPage(0); }}
+              className="w-full bg-[#15122b] border border-purple-900/40 rounded-lg px-3 py-1.5 text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:border-violet-500"
+            />
+          </div>
 
-        <div>
-          <label className="block text-xs font-medium text-slate-400 mb-1">Username</label>
-          <input
-            type="text"
-            placeholder="e.g. root, admin"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            className="w-full bg-[#15122b] border border-purple-900/40 rounded-lg px-3 py-1.5 text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:border-violet-500"
-          />
-        </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-400 mb-1">Username</label>
+            <input
+              type="text"
+              placeholder="e.g. root, admin"
+              value={username}
+              onChange={(e) => { setUsername(e.target.value); setPage(0); }}
+              className="w-full bg-[#15122b] border border-purple-900/40 rounded-lg px-3 py-1.5 text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:border-violet-500"
+            />
+          </div>
 
-        <div>
-          <label className="block text-xs font-medium text-slate-400 mb-1">Source IP</label>
-          <input
-            type="text"
-            placeholder="e.g. 203.0.113.42"
-            value={sourceIp}
-            onChange={(e) => setSourceIp(e.target.value)}
-            className="w-full bg-[#15122b] border border-purple-900/40 rounded-lg px-3 py-1.5 text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:border-violet-500"
-          />
-        </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-400 mb-1">Source IP</label>
+            <input
+              type="text"
+              placeholder="e.g. 203.0.113.42"
+              value={sourceIp}
+              onChange={(e) => { setSourceIp(e.target.value); setPage(0); }}
+              className="w-full bg-[#15122b] border border-purple-900/40 rounded-lg px-3 py-1.5 text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:border-violet-500"
+            />
+          </div>
 
-        <div>
-          <label className="block text-xs font-medium text-slate-400 mb-1">Search Payload</label>
-          <input
-            type="text"
-            placeholder="Keyword / raw log"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-[#15122b] border border-purple-900/40 rounded-lg px-3 py-1.5 text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:border-violet-500"
-          />
+          <div>
+            <label className="block text-xs font-medium text-slate-400 mb-1">Search Payload</label>
+            <input
+              type="text"
+              placeholder="Keyword / raw log"
+              value={searchQuery}
+              onChange={(e) => { setSearchQuery(e.target.value); setPage(0); }}
+              className="w-full bg-[#15122b] border border-purple-900/40 rounded-lg px-3 py-1.5 text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:border-violet-500"
+            />
+          </div>
         </div>
+        {(eventType || severity || hostName || username || sourceIp || searchQuery) && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={handleClearFilters}
+              className="text-xs text-purple-300 hover:text-white px-2.5 py-1 rounded bg-purple-950/50 border border-purple-800/40"
+            >
+              Clear Filters
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Events Table */}
@@ -242,7 +270,7 @@ export const LogExplorer: React.FC = () => {
           <table className="w-full text-left text-sm">
             <thead className="bg-[#15122b] text-slate-400 text-xs uppercase tracking-wider border-b border-purple-900/30">
               <tr>
-                <th className="py-3 px-4">Timestamp (UTC)</th>
+                <th className="py-3 px-4">Timestamp (IST)</th>
                 <th className="py-3 px-4">Event Type</th>
                 <th className="py-3 px-4">Severity</th>
                 <th className="py-3 px-4">Host / Endpoint</th>
@@ -264,12 +292,19 @@ export const LogExplorer: React.FC = () => {
                 events.map((ev) => (
                   <tr key={ev.id} className="hover:bg-purple-950/20 transition-colors">
                     <td className="py-3 px-4 text-xs font-mono text-slate-300">
-                      {new Date(ev.eventTimestamp).toLocaleString()}
+                      {formatDateTime(ev.eventTimestamp)}
                     </td>
                     <td className="py-3 px-4">
-                      <span className={`px-2 py-0.5 rounded text-xs font-medium font-mono ${getEventTypeBadge(ev.eventType)}`}>
-                        {ev.eventType}
-                      </span>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className={`px-2 py-0.5 rounded text-xs font-medium font-mono ${getEventTypeBadge(ev.eventType)}`}>
+                          {ev.eventType}
+                        </span>
+                        {ev.source === 'SIMULATED' && (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-950 text-amber-300 border border-amber-700/60">
+                            SIMULATED
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="py-3 px-4">
                       <span className={`px-2 py-0.5 rounded text-xs font-medium ${getSeverityBadge(ev.severity)}`}>
@@ -314,6 +349,31 @@ export const LogExplorer: React.FC = () => {
             </tbody>
           </table>
         </div>
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between px-4 py-3 border-t border-purple-900/20 bg-[#15122b] text-xs text-slate-400">
+            <span>
+              Page {page + 1} of {totalPages} ({totalElements} total events)
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={page <= 0}
+                onClick={() => setPage((p) => Math.max(0, p - 1))}
+                className="px-3 py-1 rounded bg-[#1c1839] hover:bg-[#282252] text-purple-200 border border-purple-800/40 disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                disabled={page + 1 >= totalPages}
+                onClick={() => setPage((p) => p + 1)}
+                className="px-3 py-1 rounded bg-[#1c1839] hover:bg-[#282252] text-purple-200 border border-purple-800/40 disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Raw Payload Drawer / Modal */}

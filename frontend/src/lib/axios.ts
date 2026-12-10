@@ -40,10 +40,18 @@ rawAxiosInstance.interceptors.response.use(
     const message = data?.message || error.message || 'An unexpected error occurred';
     const code = data?.code || 'INTERNAL_ERROR';
 
-    const enhancedError = new Error(message) as Error & { code?: string; status?: number; data?: unknown };
+    const enhancedError = new Error(message) as Error & {
+      code?: string;
+      status?: number;
+      data?: unknown;
+      response?: unknown;
+      config?: unknown;
+    };
     enhancedError.code = code;
     enhancedError.status = error.response?.status;
     enhancedError.data = data;
+    enhancedError.response = error.response;
+    enhancedError.config = error.config;
 
     return Promise.reject(enhancedError);
   }

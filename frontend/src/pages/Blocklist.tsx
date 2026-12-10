@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { apiClient } from '@/services/api/apiClient';
 import { useAuth } from '@/contexts/AuthContext';
+import { formatDateTime } from '@/utils/formatters/dateFormatter';
 import { ShieldX, Plus, RefreshCw, Trash2, CheckCircle2, ShieldCheck } from 'lucide-react';
 
 interface BlockedIp {
@@ -208,8 +209,8 @@ export const Blocklist: React.FC = () => {
                     </td>
                     <td className="py-3.5 px-4 font-mono text-xs text-purple-300">{b.blockedByPlaybook}</td>
                     <td className="py-3.5 px-4 text-xs text-slate-300 max-w-xs">{b.reason}</td>
-                    <td className="py-3.5 px-4 font-mono text-xs text-slate-400">{new Date(b.blockedAt).toLocaleString()}</td>
-                    <td className="py-3.5 px-4 font-mono text-xs text-amber-300/90">{new Date(b.expiresAt).toLocaleString()}</td>
+                    <td className="py-3.5 px-4 font-mono text-xs text-slate-400">{formatDateTime(b.blockedAt)}</td>
+                    <td className="py-3.5 px-4 font-mono text-xs text-amber-300/90">{formatDateTime(b.expiresAt)}</td>
                     {isAdmin && (
                       <td className="py-3.5 px-4 text-right">
                         <button
@@ -249,7 +250,7 @@ export const Blocklist: React.FC = () => {
                 <tr key={a.id} className="hover:bg-purple-950/20 transition-colors">
                   <td className="py-2.5 px-4 font-mono text-xs font-bold text-emerald-400">{a.cidr}</td>
                   <td className="py-2.5 px-4 text-xs text-slate-300">{a.description}</td>
-                  <td className="py-2.5 px-4 font-mono text-xs text-slate-400">{new Date(a.createdAt).toLocaleString()}</td>
+                  <td className="py-2.5 px-4 font-mono text-xs text-slate-400">{formatDateTime(a.createdAt)}</td>
                   {isAdmin && (
                     <td className="py-2.5 px-4 text-right">
                       <button

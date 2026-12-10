@@ -8,6 +8,7 @@ export const ROUTES = {
   INCIDENTS: '/incidents',
   INCIDENT_DETAILS: (id: string = ':id') => `/incidents/${id}`,
   VULNERABILITIES: '/vulnerabilities',
+  RISK: '/risk',
   BLOCKLIST: '/blocklist',
   KNOWLEDGE_BASE: '/knowledge-base',
   ASSETS: '/assets',

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient } from '@/services/api/apiClient';
 import { useAuth } from '@/contexts/AuthContext';
+import { formatDateTime } from '@/utils/formatters/dateFormatter';
 import { AlertTriangle, ShieldCheck, CheckCircle2, ArrowRight, RefreshCw, X, Activity, Layers } from 'lucide-react';
 
 interface AlertItem {
@@ -13,6 +14,7 @@ interface AlertItem {
   title: string;
   severity: string;
   status: string;
+  source?: string;
   sourceIp: string | null;
   username: string | null;
   hostName: string;
@@ -201,7 +203,14 @@ export const AlertWorkbench: React.FC = () => {
                       </span>
                     </td>
                     <td className="py-3.5 px-4">
-                      <div className="font-semibold text-slate-200">{alert.title}</div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-semibold text-slate-200">{alert.title}</span>
+                        {alert.source === 'SIMULATED' && (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-950 text-amber-300 border border-amber-700/60">
+                            SIMULATED
+                          </span>
+                        )}
+                      </div>
                       <div className="text-xs text-slate-400 font-mono mt-0.5">{alert.ruleCode}</div>
                     </td>
                     <td className="py-3.5 px-4">
@@ -299,7 +308,7 @@ export const AlertWorkbench: React.FC = () => {
                           Step #{evItem.stepOrder}
                         </span>
                         <span className="text-xs text-slate-400 font-mono">
-                          {evItem.event ? new Date(evItem.event.eventTimestamp).toLocaleString() : ''}
+                          {evItem.event ? formatDateTime(evItem.event.eventTimestamp) : ''}
                         </span>
                       </div>
                       <div className="text-xs text-slate-300 font-medium">{evItem.rationale}</div>
