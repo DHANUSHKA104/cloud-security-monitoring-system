@@ -136,8 +136,8 @@ export const AuthLayout: React.FC = () => {
 
         {/* Footer */}
         <div className="pt-4 border-t border-purple-900/20 flex flex-col sm:flex-row items-center justify-between text-[11px] text-gray-500 gap-2">
-          <span>CloudSec SOC Incident Automation v1.1</span>
-          <span className="font-mono text-purple-400/60">Simulated Environment</span>
+          <span>CloudSec Monitor v1.1</span>
+          <span className="font-mono text-emerald-400/70">CloudSec Monitor</span>
         </div>
       </div>
     </div>
