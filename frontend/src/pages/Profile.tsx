@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import QRCode from 'qrcode';
 import { useAuth } from '@/contexts/AuthContext';
+import { useAuthStore } from '@/store/useAuthStore';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -25,6 +26,7 @@ export const Profile: React.FC = () => {
 
   // MFA state
   const [mfaModalOpen, setMfaModalOpen] = useState(false);
+  const [disableConfirmOpen, setDisableConfirmOpen] = useState(false);
   const [mfaSecret, setMfaSecret] = useState<string | null>(null);
   const [mfaQrDataUrl, setMfaQrDataUrl] = useState<string | null>(null);
   const [mfaOtpUri, setMfaOtpUri] = useState<string | null>(null);
@@ -97,6 +99,9 @@ export const Profile: React.FC = () => {
         setMfaQrDataUrl(null);
       }
       setMfaEnabledState(true);
+      if (user) {
+        useAuthStore.getState().setSession({ ...user, mfaEnabled: true });
+      }
       setMfaModalOpen(true);
       addToast({
         type: 'success',
@@ -115,17 +120,20 @@ export const Profile: React.FC = () => {
   };
 
   const handleDisableMfa = async () => {
-    if (!window.confirm('Are you sure you want to disable Two-Factor Authentication?')) {
-      return;
-    }
-
     try {
       setMfaLoading(true);
       await apiClient.post(API_ENDPOINTS.AUTH.MFA_DISABLE);
       setMfaEnabledState(false);
+      setMfaSecret(null);
+      setMfaQrDataUrl(null);
+      setMfaOtpUri(null);
+      setDisableConfirmOpen(false);
+      if (user) {
+        useAuthStore.getState().setSession({ ...user, mfaEnabled: false });
+      }
       addToast({
         type: 'warning',
-        message: 'Two-factor authentication disabled',
+        message: 'Two-factor authentication disabled. Click Enable to set up a new QR code.',
       });
     } catch (err: unknown) {
       const apiErr = err as { message?: string };
@@ -200,7 +208,7 @@ export const Profile: React.FC = () => {
                   <Button
                     variant="danger"
                     size="sm"
-                    onClick={handleDisableMfa}
+                    onClick={() => setDisableConfirmOpen(true)}
                     loading={mfaLoading}
                   >
                     Disable
@@ -372,6 +380,27 @@ export const Profile: React.FC = () => {
           <div className="flex justify-end pt-3 border-t border-gray-800">
             <Button type="button" variant="primary" onClick={() => setMfaModalOpen(false)}>
               Done
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Confirm Disable MFA Modal */}
+      <Modal
+        open={disableConfirmOpen}
+        onClose={() => setDisableConfirmOpen(false)}
+        title="Disable Two-Factor Authentication"
+      >
+        <div className="space-y-4 text-xs">
+          <p className="text-gray-300">
+            Are you sure you want to disable TOTP Two-Factor Authentication? Your current authenticator key will be removed, and you can click <strong>Enable</strong> afterwards to generate a new QR code.
+          </p>
+          <div className="flex justify-end gap-2 pt-3 border-t border-gray-800">
+            <Button type="button" variant="secondary" onClick={() => setDisableConfirmOpen(false)} disabled={mfaLoading}>
+              Cancel
+            </Button>
+            <Button type="button" variant="danger" onClick={handleDisableMfa} loading={mfaLoading}>
+              Disable MFA
             </Button>
           </div>
         </div>

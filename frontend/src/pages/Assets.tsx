@@ -17,9 +17,12 @@ import { AssetTable } from '@/features/assets/components/AssetTable';
 import { AssetDrawer } from '@/features/assets/components/AssetDrawer';
 import { AssetFormModal } from '@/features/assets/components/AssetFormModal';
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
+import { useAppStore } from '@/store/useAppStore';
 
 export const Assets: React.FC = () => {
   const { user } = useAuth();
+  const { addToast } = useAppStore();
   const isAdmin = user?.role === 'ADMIN';
 
   const [assets, setAssets] = useState<Asset[]>([]);
@@ -42,6 +45,8 @@ export const Assets: React.FC = () => {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [editingAsset, setEditingAsset] = useState<Asset | null>(null);
+  const [decommissionTarget, setDecommissionTarget] = useState<Asset | null>(null);
+  const [decommissionLoading, setDecommissionLoading] = useState(false);
 
   const fetchStats = useCallback(async () => {
     try {
@@ -102,21 +107,30 @@ export const Assets: React.FC = () => {
     setFormOpen(true);
   };
 
-  const handleDeleteAsset = async (asset: Asset) => {
-    if (
-      !window.confirm(
-        `Are you sure you want to decommission ${asset.code}? It will be marked inactive and decommissioned.`
-      )
-    ) {
-      return;
-    }
+  const handleDeleteAsset = (asset: Asset) => {
+    setDecommissionTarget(asset);
+  };
+
+  const confirmDecommissionAsset = async () => {
+    if (!decommissionTarget) return;
     try {
-      await assetService.deleteAsset(asset.id);
+      setDecommissionLoading(true);
+      await assetService.deleteAsset(decommissionTarget.id);
+      addToast({
+        type: 'warning',
+        message: `Asset ${decommissionTarget.code} decommissioned.`,
+      });
+      setDecommissionTarget(null);
       setDrawerOpen(false);
       fetchAssets();
       fetchStats();
     } catch (err: any) {
-      alert(err?.response?.data?.message || 'Failed to decommission asset');
+      addToast({
+        type: 'error',
+        message: err?.response?.data?.message || 'Failed to decommission asset',
+      });
+    } finally {
+      setDecommissionLoading(false);
     }
   };
 
@@ -267,6 +281,27 @@ export const Assets: React.FC = () => {
         onSubmit={handleFormSubmit}
         asset={editingAsset}
       />
+
+      {/* Decommission Confirmation Modal */}
+      <Modal
+        open={Boolean(decommissionTarget)}
+        onClose={() => setDecommissionTarget(null)}
+        title="Decommission Asset"
+      >
+        <div className="space-y-4 text-xs">
+          <p className="text-gray-300">
+            Are you sure you want to decommission <strong>{decommissionTarget?.code}</strong>? It will be marked inactive and decommissioned.
+          </p>
+          <div className="flex justify-end gap-2 pt-3 border-t border-gray-800">
+            <Button type="button" variant="secondary" onClick={() => setDecommissionTarget(null)} disabled={decommissionLoading}>
+              Cancel
+            </Button>
+            <Button type="button" variant="danger" onClick={confirmDecommissionAsset} loading={decommissionLoading}>
+              Decommission
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };
