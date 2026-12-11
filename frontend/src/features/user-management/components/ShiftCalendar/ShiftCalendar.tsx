@@ -8,11 +8,15 @@ import { formatDateTime } from '@/utils/formatters/dateFormatter';
 interface Shift {
   id: string;
   userId: string;
-  userName: string;
-  userEmail: string;
+  userFullName?: string;
+  userName?: string;
+  userEmail?: string;
   startsAt: string;
   endsAt: string;
 }
+
+const getOperatorName = (shift?: Shift | null): string =>
+  shift?.userFullName || shift?.userName || 'Operator';
 
 interface UserSummary {
   id: string;
@@ -237,7 +241,7 @@ export const ShiftCalendar: React.FC = () => {
       setHandoverExecutionResult(res);
       addToast({
         type: 'success',
-        message: `Handover recorded for ${shiftToHandover.userName}`,
+        message: `Handover recorded for ${getOperatorName(shiftToHandover)}`,
       });
     } catch (err: unknown) {
       const apiErr = err as { message?: string };
@@ -300,7 +304,7 @@ export const ShiftCalendar: React.FC = () => {
                 className="flex items-center gap-2 bg-gray-900/90 border border-emerald-800/80 px-2.5 py-1 rounded text-xs text-gray-200"
               >
                 <div className="w-2 h-2 rounded-full bg-emerald-400"></div>
-                <span className="font-medium">{s.userName}</span>
+                <span className="font-medium">{getOperatorName(s)}</span>
                 <span className="text-[10px] text-gray-400 font-mono">
                   Until {formatDateTime(s.endsAt)}
                 </span>
@@ -351,7 +355,7 @@ export const ShiftCalendar: React.FC = () => {
               const now = new Date();
               const isCurrent = start <= now && end > now;
 
-              const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+              const startOfDay = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
               const startMin = Math.max(0, (start.getTime() - startOfDay) / (1000 * 60));
               const endMin = Math.min(1440, (end.getTime() - startOfDay) / (1000 * 60));
 
@@ -359,6 +363,7 @@ export const ShiftCalendar: React.FC = () => {
 
               const leftPct = (startMin / 1440) * 100;
               const widthPct = Math.max(2, ((endMin - startMin) / 1440) * 100);
+              const operatorName = getOperatorName(shift);
 
               return (
                 <div
@@ -373,9 +378,9 @@ export const ShiftCalendar: React.FC = () => {
                       ? 'bg-emerald-600/90 border border-emerald-400 text-white font-bold ring-1 ring-emerald-400/50'
                       : 'bg-gray-800/80 border border-gray-700 text-gray-400 opacity-60'
                   }`}
-                  title={`${shift.userName} (${shift.userEmail}): ${formatDateTime(shift.startsAt)} - ${formatDateTime(shift.endsAt)}`}
+                  title={`${operatorName}${shift.userEmail ? ` (${shift.userEmail})` : ''}: ${formatDateTime(shift.startsAt)} - ${formatDateTime(shift.endsAt)}`}
                 >
-                  <span className="truncate">{shift.userName}</span>
+                  <span className="truncate">{operatorName}</span>
                   {isCurrent && (
                     <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping ml-1"></span>
                   )}
@@ -429,14 +434,16 @@ export const ShiftCalendar: React.FC = () => {
                     >
                       <td className="py-3 px-4">
                         <div className="font-medium text-gray-100 flex items-center gap-2">
-                          {shift.userName}
+                          {getOperatorName(shift)}
                           {isCurrent && (
                             <span className="px-1.5 py-0.2 rounded bg-emerald-950 text-emerald-400 border border-emerald-800 text-[10px] font-mono">
                               ON-DUTY
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] text-gray-400 font-mono">{shift.userEmail}</div>
+                        {shift.userEmail && (
+                          <div className="text-[11px] text-gray-400 font-mono">{shift.userEmail}</div>
+                        )}
                       </td>
                       <td className="py-3 px-4 text-gray-300">{formatDateTime(shift.startsAt)}</td>
                       <td className="py-3 px-4 text-gray-300">{formatDateTime(shift.endsAt)}</td>
@@ -454,7 +461,7 @@ export const ShiftCalendar: React.FC = () => {
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleDeleteShift(shift.id, shift.userName)}
+                            onClick={() => handleDeleteShift(shift.id, getOperatorName(shift))}
                             className="text-rose-400 hover:text-rose-300 text-[11px] font-medium"
                           >
                             Cancel
@@ -505,7 +512,7 @@ export const ShiftCalendar: React.FC = () => {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-gray-300 mb-1">Start Time (UTC)</label>
+              <label className="block text-xs font-semibold text-gray-300 mb-1">Start Time (Local)</label>
               <input
                 type="datetime-local"
                 value={startsAt}
@@ -515,7 +522,7 @@ export const ShiftCalendar: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-300 mb-1">End Time (UTC)</label>
+              <label className="block text-xs font-semibold text-gray-300 mb-1">End Time (Local)</label>
               <input
                 type="datetime-local"
                 value={endsAt}
@@ -634,7 +641,7 @@ export const ShiftCalendar: React.FC = () => {
       <Modal
         open={executeModalOpen}
         onClose={() => setExecuteModalOpen(false)}
-        title={`Execute Handover: ${shiftToHandover?.userName || 'Operator'}`}
+        title={`Execute Handover: ${getOperatorName(shiftToHandover)}`}
         maxWidth="md"
       >
         {handoverExecutionResult ? (
@@ -671,7 +678,7 @@ export const ShiftCalendar: React.FC = () => {
         ) : (
           <form onSubmit={handleExecuteHandover} className="space-y-4">
             <div className="text-xs text-gray-400">
-              Complete shift handover for {shiftToHandover?.userName}. The backend will automatically tally pending incidents and compile the shift status.
+              Complete shift handover for <strong>{getOperatorName(shiftToHandover)}</strong>. The backend will automatically tally pending incidents and compile the shift status.
             </div>
 
             <div>
