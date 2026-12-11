@@ -1,6 +1,7 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { rawAxiosInstance } from '@/lib/axios';
 import { tokenManager } from '@/features/auth/utils/tokenManager';
+import { useAuthStore } from '@/store/useAuthStore';
 import { ApiError } from '@/types/api.types';
 import { API_ENDPOINTS } from '@/constants/api.constants';
 
@@ -84,8 +85,12 @@ export function setupInterceptors() {
             { withCredentials: true }
           );
 
-          const { accessToken, expiresIn } = refreshRes.data;
-          tokenManager.set(accessToken, expiresIn);
+          const { accessToken, expiresIn, user } = refreshRes.data;
+          if (user && accessToken) {
+            useAuthStore.getState().setSession(user, accessToken, expiresIn);
+          } else {
+            tokenManager.set(accessToken, expiresIn);
+          }
           if (accessToken && originalRequest.headers) {
             originalRequest.headers.Authorization = `Bearer ${accessToken}`;
           }
@@ -93,7 +98,7 @@ export function setupInterceptors() {
           return rawAxiosInstance(originalRequest);
         } catch (refreshErr) {
           processQueue(refreshErr as Error);
-          tokenManager.clear();
+          useAuthStore.getState().clearSession();
           return Promise.reject(normalizedError);
         } finally {
           isRefreshing = false;
