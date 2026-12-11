@@ -27,7 +27,9 @@ export const IncidentDetails: React.FC = () => {
     try {
       await apiClient.post(`/api/incidents/${incident.id}/acknowledge`);
       await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['incident', incident.id] }),
         queryClient.invalidateQueries({ queryKey: ['incidents'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
         refetchTimeline(),
       ]);
     } catch (e) {
@@ -255,7 +257,7 @@ export const IncidentDetails: React.FC = () => {
                 <div>
                   <span className="font-medium text-gray-200">{cand.fullName}</span>
                   <div className="text-[10px] text-gray-500 mt-0.5">
-                    Skill: {cand.skill}/40 | Workload: {cand.workload}/30 | History: {cand.history}/20 | Runway: {cand.runway}/10
+                    Skill: {cand.skill}/40 | Queue: {cand.workload}/30 | History: {cand.history}/15 | Runway: {cand.runway}/15
                   </div>
                 </div>
                 <div className="text-right">

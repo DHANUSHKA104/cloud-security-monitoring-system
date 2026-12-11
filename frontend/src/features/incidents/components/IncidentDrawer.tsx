@@ -1,6 +1,8 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
+import { ROUTES } from '@/constants/routes.constants';
 import { apiClient } from '@/services/api/apiClient';
 import { useAppStore } from '@/store/useAppStore';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -265,7 +267,7 @@ export const IncidentDrawer: React.FC<IncidentDrawerProps> = ({
                   Category: {inc.category} {inc.teamName && `· Squad: ${inc.teamName}`}
                 </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <SlaTimer
                   timeRemainingSeconds={inc.timeRemainingSeconds}
                   slaState={inc.slaState}
@@ -280,6 +282,13 @@ export const IncidentDrawer: React.FC<IncidentDrawerProps> = ({
                     Why this analyst?
                   </Button>
                 )}
+                <Link
+                  to={ROUTES.INCIDENT_DETAILS(inc.id)}
+                  onClick={onClose}
+                  className="px-2.5 py-1.5 rounded bg-purple-600/30 hover:bg-purple-600/50 text-purple-200 border border-purple-500/40 text-xs font-semibold transition-colors"
+                >
+                  Full Dossier &amp; Reports &rarr;
+                </Link>
               </div>
             </div>
 
