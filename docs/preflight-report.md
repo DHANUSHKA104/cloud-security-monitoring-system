@@ -1,23 +1,23 @@
 # CloudSec Monitor Preflight Report
 
-- **Timestamp:** 2026-12-11 04:27:18 UTC
+- **Timestamp:** 2026-12-11 12:17:41 UTC
 - **Target Database:** `cloudsec_verify` (isolated; working `cloudsec` untouched)
 - **Overall Result:** PASSED (12/12 passed)
 
 | Check | Status | Duration (s) | Exit Code |
 | :--- | :--- | :---: | :---: |
-| Recreate isolated DB (cloudsec_verify) | PASS | 1.72 | 0 |
-| Agent log parser & spool unit tests (pytest) | PASS | 2.24 | 0 |
-| Analytics microservice tests (pytest) | PASS | 7.65 | 0 |
-| Backend unit, consistency, RBAC, robustness & integration tests (mvn test) | PASS | 133.39 | 0 |
-| Backend package build (mvn package -DskipTests) | PASS | 22.62 | 0 |
-| Frontend TypeScript check (tsc --noEmit) | PASS | 34.4 | 0 |
-| Frontend unit tests (vitest run) | PASS | 32.68 | 0 |
-| Frontend production build (vite build) | PASS | 44.82 | 0 |
-| Frontend dependency audit (npm audit --omit=dev, high/critical report) | PASS | 7.54 | 0 |
+| Recreate isolated DB (cloudsec_verify) | PASS | 3.49 | 0 |
+| Agent log parser & spool unit tests (pytest) | PASS | 4.71 | 0 |
+| Analytics microservice tests (pytest) | PASS | 6.54 | 0 |
+| Backend unit, consistency, RBAC, robustness & integration tests (mvn test) | PASS | 143.07 | 0 |
+| Backend package build (mvn package -DskipTests) | PASS | 15.02 | 0 |
+| Frontend TypeScript check (tsc --noEmit) | PASS | 8.7 | 0 |
+| Frontend unit tests (vitest run) | PASS | 15.88 | 0 |
+| Frontend production build (vite build) | PASS | 19.92 | 0 |
+| Frontend dependency audit (npm audit --omit=dev, high/critical report) | PASS | 2.3 | 0 |
 | Docker Compose config check (skipped: docker CLI unavailable) | PASS | 0.0 | 0 |
-| OpenAPI spec export & api-reference.md generation | PASS | 0.94 | 0 |
-| Edge CDP browser smoke (all routes x 3 roles, titles, value hygiene, polling & token refresh) | PASS | 137.79 | 0 |
+| OpenAPI spec export & api-reference.md generation | PASS | 0.48 | 0 |
+| Edge CDP browser smoke (all routes x 3 roles, titles, value hygiene, polling & token refresh) | PASS | 130.86 | 0 |
 
 ## Detailed Check Logs
 
@@ -43,7 +43,7 @@ tests/test_agent_parser.py::AgentLogParserAndSpoolTest::test_parses_ubuntu_2204_
 tests/test_agent_parser.py::AgentLogParserAndSpoolTest::test_simulated_prefix_tags_event_as_simulated PASSED [ 85%]
 tests/test_agent_parser.py::AgentLogParserAndSpoolTest::test_spool_preserves_on_5xx_flushes_on_2xx_and_dead_letters_on_4xx PASSED [100%]
 
-============================== 7 passed in 0.15s ==============================
+============================== 7 passed in 0.74s ==============================
 ```
 
 ### Analytics microservice tests (pytest) (PASS)
@@ -71,43 +71,43 @@ tests/test_analytics.py::test_resolution_missing_key_returns_401 PASSED  [100%]
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-======================== 9 passed, 1 warning in 4.43s =========================
+======================== 9 passed, 1 warning in 4.58s =========================
 ```
 
 ### Backend unit, consistency, RBAC, robustness & integration tests (mvn test) (PASS)
 ```text
-2026-12-11T09:51:29.580+05:30  INFO 16420 --- [cloudsec-monitor-backend-test] [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
-2026-12-11T09:51:29.615+05:30  INFO 16420 --- [cloudsec-monitor-backend-test] [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
-2026-12-11T09:51:29.657+05:30  INFO 16420 --- [cloudsec-monitor-backend-test] [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
-2026-12-11T09:51:29.687+05:30  WARN 16420 --- [cloudsec-monitor-backend-test] [           main] org.hibernate.orm.deprecation            : HHH90000025: PostgreSQLDialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
-2026-12-11T09:51:31.079+05:30  INFO 16420 --- [cloudsec-monitor-backend-test] [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
-2026-12-11T09:51:31.192+05:30  INFO 16420 --- [cloudsec-monitor-backend-test] [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
-2026-12-11T09:51:32.805+05:30  INFO 16420 --- [cloudsec-monitor-backend-test] [           main] c.c.m.blocklist.IpBlocklistService       : Initialized IP Blocklist cache (0 active blocked IPs, 2 allowlist CIDRs)
-2026-12-11T09:51:33.658+05:30  WARN 16420 --- [cloudsec-monitor-backend-test] [           main] JpaBaseConfiguration$JpaWebConfiguration : spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
-2026-12-11T09:51:33.710+05:30  WARN 16420 --- [cloudsec-monitor-backend-test] [           main] .s.s.UserDetailsServiceAutoConfiguration : 
+2026-12-11T17:43:24.635+05:30  INFO 8640 --- [cloudsec-monitor-backend-test] [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-12-11T17:43:24.641+05:30  INFO 8640 --- [cloudsec-monitor-backend-test] [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
+2026-12-11T17:43:24.651+05:30  INFO 8640 --- [cloudsec-monitor-backend-test] [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-11T17:43:24.670+05:30  WARN 8640 --- [cloudsec-monitor-backend-test] [           main] org.hibernate.orm.deprecation            : HHH90000025: PostgreSQLDialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
+2026-12-11T17:43:25.717+05:30  INFO 8640 --- [cloudsec-monitor-backend-test] [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-11T17:43:25.841+05:30  INFO 8640 --- [cloudsec-monitor-backend-test] [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-11T17:43:27.192+05:30  INFO 8640 --- [cloudsec-monitor-backend-test] [           main] c.c.m.blocklist.IpBlocklistService       : Initialized IP Blocklist cache (0 active blocked IPs, 2 allowlist CIDRs)
+2026-12-11T17:43:27.981+05:30  WARN 8640 --- [cloudsec-monitor-backend-test] [           main] JpaBaseConfiguration$JpaWebConfiguration : spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
+2026-12-11T17:43:28.014+05:30  WARN 8640 --- [cloudsec-monitor-backend-test] [           main] .s.s.UserDetailsServiceAutoConfiguration : 
 
-Using generated security password: 1bea16c4-6edc-4dae-b731-28a4da32f1d4
+Using generated security password: fbc8164e-14b3-46ea-998b-9be686c11e84
 
 This generated password is for development use only. Your security configuration must be updated before running your application in production.
 
-2026-12-11T09:51:34.225+05:30  INFO 16420 --- [cloudsec-monitor-backend-test] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 1 endpoint(s) beneath base path '/actuator'
-2026-12-11T09:51:34.325+05:30  INFO 16420 --- [cloudsec-monitor-backend-test] [           main] o.s.s.web.DefaultSecurityFilterChain     : Will secure any request with [org.springframework.security.web.session.DisableEncodeUrlFilter@5908e367, org.springframework.security.web.context.request.async.WebAsyncManagerIntegrationFilter@5dd9b38, com.cloudsec.monitor.blocklist.IpBlocklistFilter@1194eae2, org.springframework.security.web.context.SecurityContextHolderFilter@5f35c719, org.springframework.security.web.header.HeaderWriterFilter@4d223c9d, org.springframework.web.filter.CorsFilter@28770842, org.springframework.security.web.authentication.logout.LogoutFilter@5a42f150, com.cloudsec.monitor.security.JwtAuthFilter@5523fae7, org.springframework.security.web.savedrequest.RequestCacheAwareFilter@4123788, org.springframework.security.web.servletapi.SecurityContextHolderAwareRequestFilter@791cface, org.springframework.security.web.authentication.AnonymousAuthenticationFilter@5c0d0342, org.springframework.security.web.session.SessionManagementFilter@1af8c905, org.springframework.security.web.access.ExceptionTranslationFilter@4df140ec, org.springframework.security.web.access.intercept.AuthorizationFilter@325dda84]
-2026-12-11T09:51:35.065+05:30  INFO 16420 --- [cloudsec-monitor-backend-test] [           main] .u.UserServiceConcurrencyIntegrationTest : Started UserServiceConcurrencyIntegrationTest in 9.467 seconds (process running for 109.452)
-[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 9.773 s -- in com.cloudsec.monitor.user.UserServiceConcurrencyIntegrationTest
+2026-12-11T17:43:28.277+05:30  INFO 8640 --- [cloudsec-monitor-backend-test] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 1 endpoint(s) beneath base path '/actuator'
+2026-12-11T17:43:28.360+05:30  INFO 8640 --- [cloudsec-monitor-backend-test] [           main] o.s.s.web.DefaultSecurityFilterChain     : Will secure any request with [org.springframework.security.web.session.DisableEncodeUrlFilter@f3219e6, org.springframework.security.web.context.request.async.WebAsyncManagerIntegrationFilter@4afdb09, com.cloudsec.monitor.blocklist.IpBlocklistFilter@5756cfe6, org.springframework.security.web.context.SecurityContextHolderFilter@5e458bec, org.springframework.security.web.header.HeaderWriterFilter@44750231, org.springframework.web.filter.CorsFilter@3f72b18e, org.springframework.security.web.authentication.logout.LogoutFilter@60c73e8d, com.cloudsec.monitor.security.JwtAuthFilter@438a26b5, org.springframework.security.web.savedrequest.RequestCacheAwareFilter@4fc4a0af, org.springframework.security.web.servletapi.SecurityContextHolderAwareRequestFilter@12a8b4c0, org.springframework.security.web.authentication.AnonymousAuthenticationFilter@33ee01cc, org.springframework.security.web.session.SessionManagementFilter@4716bc0d, org.springframework.security.web.access.ExceptionTranslationFilter@3ec41663, org.springframework.security.web.access.intercept.AuthorizationFilter@4e38a5cc]
+2026-12-11T17:43:28.890+05:30  INFO 8640 --- [cloudsec-monitor-backend-test] [           main] .u.UserServiceConcurrencyIntegrationTest : Started UserServiceConcurrencyIntegrationTest in 7.246 seconds (process running for 105.045)
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.571 s -- in com.cloudsec.monitor.user.UserServiceConcurrencyIntegrationTest
 [INFO] Running com.cloudsec.monitor.user.UserServiceTest
-[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.379 s -- in com.cloudsec.monitor.user.UserServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.222 s -- in com.cloudsec.monitor.user.UserServiceTest
 [INFO] Running com.cloudsec.monitor.vulnerability.DpkgVersionComparatorTest
-[INFO] Tests run: 37, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.286 s -- in com.cloudsec.monitor.vulnerability.DpkgVersionComparatorTest
+[INFO] Tests run: 37, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.324 s -- in com.cloudsec.monitor.vulnerability.DpkgVersionComparatorTest
 [INFO] 
 [INFO] Results:
 [INFO] 
-[INFO] Tests run: 133, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 136, Failures: 0, Errors: 0, Skipped: 0
 [INFO] 
 [INFO] ------------------------------------------------------------------------
 [INFO] BUILD SUCCESS
 [INFO] ------------------------------------------------------------------------
-[INFO] Total time:  02:03 min
-[INFO] Finished at: 2026-12-11T09:51:36+05:30
+[INFO] Total time:  02:19 min
+[INFO] Finished at: 2026-12-11T17:43:30+05:30
 [INFO] ------------------------------------------------------------------------
 
 Java HotSpot(TM) 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
@@ -127,14 +127,14 @@ Java HotSpot(TM) 64-Bit Server VM warning: Sharing is only supported for boot lo
 ```text
 [7m[1m[36m RUN [39m[22m[27m [36mv1.6.1[39m [90mC:/projects/cloud-security-monitoring-system/frontend[39m
 
- [32m✓[39m src/utils/formatters/dateFormatter.test.ts [2m ([22m[2m5 tests[22m[2m)[22m[90m 35[2mms[22m[39m
- [32m✓[39m src/components/ui/Button/Button.test.tsx [2m ([22m[2m4 tests[22m[2m)[22m[90m 269[2mms[22m[39m
- [32m✓[39m src/features/auth/components/LoginForm/LoginForm.test.tsx [2m ([22m[2m2 tests[22m[2m)[22m[33m 388[2mms[22m[39m
+ [32m✓[39m src/utils/formatters/dateFormatter.test.ts [2m ([22m[2m5 tests[22m[2m)[22m[90m 91[2mms[22m[39m
+ [32m✓[39m src/components/ui/Button/Button.test.tsx [2m ([22m[2m4 tests[22m[2m)[22m[33m 499[2mms[22m[39m
+ [32m✓[39m src/features/auth/components/LoginForm/LoginForm.test.tsx [2m ([22m[2m2 tests[22m[2m)[22m[90m 268[2mms[22m[39m
 
 [2m Test Files [22m [1m[32m3 passed[39m[22m[90m (3)[39m
 [2m      Tests [22m [1m[32m11 passed[39m[22m[90m (11)[39m
-[2m   Start at [22m 09:52:45
-[2m   Duration [22m 20.52s[2m (transform 646ms, setup 4.18s, collect 14.26s, tests 692ms, environment 23.99s, prepare 5.69s)[22m
+[2m   Start at [22m 17:43:57
+[2m   Duration [22m 12.51s[2m (transform 1.03s, setup 3.79s, collect 5.64s, tests 858ms, environment 17.13s, prepare 2.48s)[22m
 
 
 [90mstderr[2m | src/features/auth/components/LoginForm/LoginForm.test.tsx[2m > [22m[2mLoginForm Component[2m > [22m[2mrenders login fields and submit button[22m[39m
@@ -153,9 +153,9 @@ transforming...
 rendering chunks...
 computing gzip size...
 [2mdist/[22m[32mindex.html                 [39m[1m[2m    0.60 kB[22m[1m[22m[2m │ gzip:   0.39 kB[22m
-[2mdist/[22m[35massets/index-BhPXRNZ1.css  [39m[1m[2m  112.36 kB[22m[1m[22m[2m │ gzip:  16.29 kB[22m
-[2mdist/[22m[36massets/index-BiLSyXSj.js   [39m[1m[33m1,066.85 kB[39m[22m[2m │ gzip: 293.36 kB[22m
-[32m✓ built in 22.65s[39m
+[2mdist/[22m[35massets/index-ByHfmV2B.css  [39m[1m[2m  112.42 kB[22m[1m[22m[2m │ gzip:  16.30 kB[22m
+[2mdist/[22m[36massets/index-BjrIjBYo.js   [39m[1m[33m1,069.50 kB[39m[22m[2m │ gzip: 294.07 kB[22m
+[32m✓ built in 9.86s[39m
 
 [33m
 (!) Some chunks are larger than 500 kB after minification. Consider:

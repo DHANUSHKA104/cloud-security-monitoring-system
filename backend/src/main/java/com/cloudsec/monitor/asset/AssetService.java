@@ -145,6 +145,9 @@ public class AssetService {
         }
         if (request.getStatus() != null) {
             asset.setStatus(request.getStatus());
+            if (request.getActive() == null) {
+                asset.setActive(request.getStatus() == AssetStatus.ACTIVE || request.getStatus() == AssetStatus.MAINTENANCE);
+            }
         }
         if (request.getOwnerDepartment() != null) {
             asset.setOwnerDepartment(request.getOwnerDepartment().trim().isEmpty() ? null : request.getOwnerDepartment().trim());
@@ -153,6 +156,8 @@ public class AssetService {
             asset.setActive(request.getActive());
             if (!request.getActive()) {
                 asset.setStatus(AssetStatus.DECOMMISSIONED);
+            } else if (request.getStatus() == null && asset.getStatus() == AssetStatus.DECOMMISSIONED) {
+                asset.setStatus(AssetStatus.ACTIVE);
             }
         }
 

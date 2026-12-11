@@ -154,10 +154,13 @@ public class IpBlocklistService {
     @Transactional
     public IpBlocklist blockIp(String ip, String blockedBy, String reason, Duration duration) {
         if (ip == null || ip.isBlank()) {
-            throw new IllegalArgumentException("IP address cannot be null or blank");
+            throw new ApiException(ErrorCode.VALIDATION_ERROR, "IP address is required");
         }
 
         String targetIp = normalizeIp(ip);
+        if (targetIp.contains("/") || !isParseableIp(targetIp)) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR, "Invalid IP address syntax: " + ip);
+        }
         if (isImmune(targetIp)) {
             log.warn("Attempted to block immune/allowlisted IP {}. Ignoring request.", targetIp);
             return null;
@@ -215,13 +218,34 @@ public class IpBlocklistService {
         if (cidr == null || cidr.isBlank()) {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "CIDR or IP address is required");
         }
-        String normalizedCidr = cidr.contains("/") ? cidr.trim() : normalizeIp(cidr) + "/32";
-        // Validate IP parseability
-        String baseIp = normalizedCidr.split("/")[0];
-        try {
-            InetAddress.getByName(baseIp);
-        } catch (Exception e) {
-            throw new ApiException(ErrorCode.VALIDATION_ERROR, "Invalid IP/CIDR syntax: " + cidr);
+        String trimmed = cidr.trim();
+        String normalizedCidr;
+        if (trimmed.contains("/")) {
+            String[] parts = trimmed.split("/", 2);
+            String base = normalizeIp(parts[0]);
+            InetAddress addr = parseIp(base);
+            if (addr == null) {
+                throw new ApiException(ErrorCode.VALIDATION_ERROR, "Invalid IP/CIDR syntax: " + cidr);
+            }
+            int maxPrefix = addr.getAddress().length * 8;
+            int prefix;
+            try {
+                prefix = Integer.parseInt(parts[1].trim());
+            } catch (NumberFormatException e) {
+                throw new ApiException(ErrorCode.VALIDATION_ERROR, "Invalid CIDR prefix length: " + parts[1]);
+            }
+            if (prefix < 0 || prefix > maxPrefix) {
+                throw new ApiException(ErrorCode.VALIDATION_ERROR, "CIDR prefix out of range (0-" + maxPrefix + ")");
+            }
+            normalizedCidr = base + "/" + prefix;
+        } else {
+            String base = normalizeIp(trimmed);
+            InetAddress addr = parseIp(base);
+            if (addr == null) {
+                throw new ApiException(ErrorCode.VALIDATION_ERROR, "Invalid IP/CIDR syntax: " + cidr);
+            }
+            int defaultPrefix = addr.getAddress().length * 8;
+            normalizedCidr = base + "/" + defaultPrefix;
         }
 
         if (allowlistRepository.existsByCidr(normalizedCidr)) {
@@ -232,6 +256,22 @@ public class IpBlocklistService {
         );
         refreshCache();
         return saved;
+    }
+
+    private static boolean isParseableIp(String ip) {
+        return parseIp(ip) != null;
+    }
+
+    private static InetAddress parseIp(String ip) {
+        if (ip == null || ip.isBlank()) return null;
+        try {
+            // Reject hostnames by checking numeric IPv4 or IPv6 structure
+            boolean looksNumeric = ip.matches("^[0-9.]+$") || ip.contains(":");
+            if (!looksNumeric) return null;
+            return InetAddress.getByName(ip);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     @Transactional

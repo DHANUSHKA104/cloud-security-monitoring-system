@@ -192,4 +192,24 @@ class AssetServiceTest {
         assertThat(stats.getCriticalAssets()).isEqualTo(3L);
         assertThat(stats.getByCloudProvider()).containsEntry("AWS", 5L);
     }
+
+    @Test
+    @DisplayName("updateAsset - Syncs active boolean when status changes to DECOMMISSIONED or back to ACTIVE")
+    void updateAsset_syncsActiveFlagWithStatus() {
+        UUID id = sampleAsset.getId();
+        when(assetRepository.findById(id)).thenReturn(Optional.of(sampleAsset));
+        when(assetRepository.save(any(Asset.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UpdateAssetRequest decomm = new UpdateAssetRequest();
+        decomm.setStatus(AssetStatus.DECOMMISSIONED);
+        AssetResponse resOff = assetService.updateAsset(id, decomm);
+        assertThat(resOff.isActive()).isFalse();
+        assertThat(resOff.getStatus()).isEqualTo(AssetStatus.DECOMMISSIONED);
+
+        UpdateAssetRequest reactivate = new UpdateAssetRequest();
+        reactivate.setStatus(AssetStatus.ACTIVE);
+        AssetResponse resOn = assetService.updateAsset(id, reactivate);
+        assertThat(resOn.isActive()).isTrue();
+        assertThat(resOn.getStatus()).isEqualTo(AssetStatus.ACTIVE);
+    }
 }

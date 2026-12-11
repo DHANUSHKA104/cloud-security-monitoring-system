@@ -157,16 +157,26 @@ export const IncidentDetails: React.FC = () => {
 
           {user?.role !== 'VIEWER' && (
             <>
-              {!incident.acknowledgedAt && incident.status !== 'RESOLVED' && incident.status !== 'CLOSED' && (
-                <button
-                  type="button"
-                  onClick={handleAcknowledge}
-                  disabled={acknowledging}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-950/60 hover:bg-emerald-900/60 text-emerald-300 border border-emerald-800/50 text-xs font-semibold transition-colors disabled:opacity-50"
+              {incident.acknowledgedAt ? (
+                <span
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-950/40 text-emerald-300 border border-emerald-800/40 text-xs font-semibold"
+                  title={`Acknowledged at ${formatDateTime(incident.acknowledgedAt)}`}
                 >
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                  {acknowledging ? 'Acknowledging...' : 'Acknowledge'}
-                </button>
+                  Acknowledged
+                </span>
+              ) : (
+                incident.status !== 'RESOLVED' && incident.status !== 'CLOSED' && (
+                  <button
+                    type="button"
+                    onClick={handleAcknowledge}
+                    disabled={acknowledging}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-950/60 hover:bg-emerald-900/60 text-emerald-300 border border-emerald-800/50 text-xs font-semibold transition-colors disabled:opacity-50"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                    {acknowledging ? 'Acknowledging...' : 'Acknowledge'}
+                  </button>
+                )
               )}
               <button
                 onClick={() => handleDownload('pdf')}

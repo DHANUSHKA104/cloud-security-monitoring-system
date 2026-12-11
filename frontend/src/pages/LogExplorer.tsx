@@ -270,14 +270,14 @@ export const LogExplorer: React.FC = () => {
           <table className="w-full text-left text-sm">
             <thead className="bg-[#15122b] text-slate-400 text-xs uppercase tracking-wider border-b border-purple-900/30">
               <tr>
-                <th className="py-3 px-4">Timestamp (IST)</th>
-                <th className="py-3 px-4">Event Type</th>
-                <th className="py-3 px-4">Severity</th>
-                <th className="py-3 px-4">Host / Endpoint</th>
-                <th className="py-3 px-4">User</th>
-                <th className="py-3 px-4">Source IP</th>
-                <th className="py-3 px-4">Correlation Key</th>
-                <th className="py-3 px-4 text-right">Inspect</th>
+                <th className="py-3 px-3">Timestamp (IST)</th>
+                <th className="py-3 px-3">Event Type</th>
+                <th className="py-3 px-3">Severity</th>
+                <th className="py-3 px-3">Host / Endpoint</th>
+                <th className="py-3 px-3">User</th>
+                <th className="py-3 px-3">Source IP</th>
+                <th className="py-3 px-3">Correlation Key</th>
+                <th className="py-3 px-3 text-right">Inspect</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-purple-900/10">
@@ -291,10 +291,10 @@ export const LogExplorer: React.FC = () => {
               ) : (
                 events.map((ev) => (
                   <tr key={ev.id} className="hover:bg-purple-950/20 transition-colors">
-                    <td className="py-3 px-4 text-xs font-mono text-slate-300">
+                    <td className="py-3 px-3 text-xs font-mono text-slate-300 whitespace-nowrap">
                       {formatDateTime(ev.eventTimestamp)}
                     </td>
-                    <td className="py-3 px-4">
+                    <td className="py-3 px-3">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className={`px-2 py-0.5 rounded text-xs font-medium font-mono ${getEventTypeBadge(ev.eventType)}`}>
                           {ev.eventType}
@@ -306,20 +306,20 @@ export const LogExplorer: React.FC = () => {
                         )}
                       </div>
                     </td>
-                    <td className="py-3 px-4">
+                    <td className="py-3 px-3">
                       <span className={`px-2 py-0.5 rounded text-xs font-medium ${getSeverityBadge(ev.severity)}`}>
                         {ev.severity}
                       </span>
                     </td>
-                    <td className="py-3 px-4 font-mono text-xs text-slate-300">
+                    <td className="py-3 px-3 font-mono text-xs text-slate-300">
                       {ev.hostName}
                     </td>
-                    <td className="py-3 px-4 text-xs font-medium text-slate-200">
+                    <td className="py-3 px-3 text-xs font-medium text-slate-200 max-w-[160px] truncate" title={ev.username || undefined}>
                       {ev.username || <span className="text-slate-600">N/A</span>}
                     </td>
-                    <td className="py-3 px-4">
+                    <td className="py-3 px-3">
                       {ev.sourceIp ? (
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="font-mono text-xs text-slate-300">{ev.sourceIp}</span>
                           {ev.blockedSource && (
                             <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-rose-950 text-rose-400 border border-rose-800">
@@ -331,10 +331,10 @@ export const LogExplorer: React.FC = () => {
                         <span className="text-slate-600 text-xs">Local Host</span>
                       )}
                     </td>
-                    <td className="py-3 px-4 font-mono text-xs text-purple-300/80">
+                    <td className="py-3 px-3 font-mono text-xs text-purple-300/80 max-w-[170px] truncate" title={ev.correlationKey}>
                       {ev.correlationKey}
                     </td>
-                    <td className="py-3 px-4 text-right">
+                    <td className="py-3 px-3 text-right whitespace-nowrap">
                       <button
                         onClick={() => setSelectedEvent(ev)}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#1c1839] hover:bg-[#282252] text-xs font-medium text-purple-200 border border-purple-800/40 transition-colors"
