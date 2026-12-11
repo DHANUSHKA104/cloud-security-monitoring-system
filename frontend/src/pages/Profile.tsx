@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import QRCode from 'qrcode';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
@@ -25,6 +26,8 @@ export const Profile: React.FC = () => {
   // MFA state
   const [mfaModalOpen, setMfaModalOpen] = useState(false);
   const [mfaSecret, setMfaSecret] = useState<string | null>(null);
+  const [mfaQrDataUrl, setMfaQrDataUrl] = useState<string | null>(null);
+  const [mfaOtpUri, setMfaOtpUri] = useState<string | null>(null);
   const [mfaLoading, setMfaLoading] = useState(false);
   const [mfaError, setMfaError] = useState<string | null>(null);
   const [mfaEnabledState, setMfaEnabledState] = useState<boolean>(!!user?.mfaEnabled);
@@ -82,12 +85,22 @@ export const Profile: React.FC = () => {
       setMfaLoading(true);
       setMfaError(null);
       const res = await apiClient.post<{ secret: string }>(API_ENDPOINTS.AUTH.MFA_ENABLE);
-      setMfaSecret(res.secret || null);
+      const secret = res.secret || null;
+      setMfaSecret(secret);
+      if (secret) {
+        const otpUri = `otpauth://totp/CloudSecMonitor:${encodeURIComponent(user?.email || 'user')}?secret=${secret}&issuer=CloudSecMonitor&algorithm=SHA1&digits=6&period=30`;
+        setMfaOtpUri(otpUri);
+        const dataUrl = await QRCode.toDataURL(otpUri, { width: 200, margin: 2 });
+        setMfaQrDataUrl(dataUrl);
+      } else {
+        setMfaOtpUri(null);
+        setMfaQrDataUrl(null);
+      }
       setMfaEnabledState(true);
       setMfaModalOpen(true);
       addToast({
         type: 'success',
-        message: 'Two-factor authentication enabled. Save your TOTP secret key.',
+        message: 'Two-factor authentication enabled. Scan the QR code or save your TOTP key.',
       });
     } catch (err: unknown) {
       const apiErr = err as { message?: string };
@@ -325,8 +338,19 @@ export const Profile: React.FC = () => {
             </div>
           )}
           <p className="text-gray-300">
-            TOTP Two-Factor Authentication is now enabled on your account. Add this Base32 secret key to your authenticator app:
+            TOTP Two-Factor Authentication is now enabled on your account. Scan the QR code below with Microsoft Authenticator, Google Authenticator, or Authy (or enter the key manually):
           </p>
+          {mfaQrDataUrl && (
+            <div className="flex justify-center py-1">
+              <div className="bg-white p-3 rounded-lg inline-block shadow-md">
+                <img
+                  src={mfaQrDataUrl}
+                  alt="MFA TOTP QR Code"
+                  className="w-44 h-44 block"
+                />
+              </div>
+            </div>
+          )}
           {mfaSecret && (
             <div className="space-y-2">
               <div>
@@ -335,12 +359,14 @@ export const Profile: React.FC = () => {
                   {mfaSecret}
                 </div>
               </div>
-              <div>
-                <span className="text-gray-400 block mb-1 uppercase text-[10px]">otpauth URI</span>
-                <div className="p-2.5 rounded bg-gray-950 border border-gray-800 font-mono text-[11px] text-purple-300 select-all break-all">
-                  {`otpauth://totp/CloudSecMonitor:${encodeURIComponent(user?.email || 'user')}?secret=${mfaSecret}&issuer=CloudSecMonitor`}
+              {mfaOtpUri && (
+                <div>
+                  <span className="text-gray-400 block mb-1 uppercase text-[10px]">otpauth URI</span>
+                  <div className="p-2.5 rounded bg-gray-950 border border-gray-800 font-mono text-[11px] text-purple-300 select-all break-all">
+                    {mfaOtpUri}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           )}
           <div className="flex justify-end pt-3 border-t border-gray-800">
