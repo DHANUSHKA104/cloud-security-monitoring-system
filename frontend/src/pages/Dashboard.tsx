@@ -236,8 +236,8 @@ export const Dashboard: React.FC = () => {
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={hourlyEventsData} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke={isLight ? '#e2e8f0' : '#1f2937'} vertical={false} />
-                  <XAxis dataKey="hour" stroke="#6b7280" fontSize={10} />
-                  <YAxis stroke="#6b7280" fontSize={10} allowDecimals={false} />
+                  <XAxis dataKey="hour" stroke={isLight ? '#475569' : '#6b7280'} fontSize={10} />
+                  <YAxis stroke={isLight ? '#475569' : '#6b7280'} fontSize={10} allowDecimals={false} />
                   <Tooltip contentStyle={tooltipStyle} />
                   <Legend wrapperStyle={{ fontSize: '11px' }} />
                   <Area type="monotone" dataKey="normal" name="Normal Events" stackId="1" stroke="#10b981" fill="#10b981" fillOpacity={0.25} />
@@ -267,8 +267,8 @@ export const Dashboard: React.FC = () => {
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={riskTrendData} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke={isLight ? '#e2e8f0' : '#1f2937'} vertical={false} />
-                  <XAxis dataKey="time" stroke="#6b7280" fontSize={10} />
-                  <YAxis domain={[0, 100]} stroke="#6b7280" fontSize={10} />
+                  <XAxis dataKey="time" stroke={isLight ? '#475569' : '#6b7280'} fontSize={10} />
+                  <YAxis domain={[0, 100]} stroke={isLight ? '#475569' : '#6b7280'} fontSize={10} />
                   <Tooltip contentStyle={tooltipStyle} />
                   <Line type="monotone" dataKey="score" name="Risk Score" stroke="#8b5cf6" strokeWidth={2.5} dot={{ r: 3 }} />
                 </LineChart>
@@ -322,8 +322,8 @@ export const Dashboard: React.FC = () => {
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={hostChartData} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={isLight ? '#e2e8f0' : '#1f2937'} vertical={false} />
-                <XAxis dataKey="time" stroke="#6b7280" fontSize={10} />
-                <YAxis domain={[0, 100]} stroke="#6b7280" fontSize={10} unit="%" />
+                <XAxis dataKey="time" stroke={isLight ? '#475569' : '#6b7280'} fontSize={10} />
+                <YAxis domain={[0, 100]} stroke={isLight ? '#475569' : '#6b7280'} fontSize={10} unit="%" />
                 <Tooltip contentStyle={tooltipStyle} />
                 <Legend wrapperStyle={{ fontSize: '11px' }} />
                 <Line type="monotone" dataKey="cpu" name="CPU %" stroke="#38bdf8" strokeWidth={2} dot={false} />

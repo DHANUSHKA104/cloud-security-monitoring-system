@@ -83,12 +83,12 @@ export const ActivityChart: React.FC<ActivityChartProps> = ({ trends }) => {
               />
               <XAxis
                 dataKey="time"
-                stroke={isLight ? '#94a3b8' : '#6b7280'}
+                stroke={isLight ? '#475569' : '#6b7280'}
                 fontSize={11}
                 tickLine={false}
               />
               <YAxis
-                stroke={isLight ? '#94a3b8' : '#6b7280'}
+                stroke={isLight ? '#475569' : '#6b7280'}
                 fontSize={11}
                 tickLine={false}
                 allowDecimals={false}

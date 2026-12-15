@@ -7,6 +7,7 @@ export const AuthLayout: React.FC = () => {
     <div className="min-h-screen bg-[#0c0919] text-gray-100 flex flex-col lg:flex-row relative overflow-hidden font-sans">
       {/* LEFT COLUMN: Serene Twilight Mountains & Lotus Artwork with Headings on Top & Greetings in the Middle */}
       <div
+        data-auth-hero="true"
         className="hidden lg:flex flex-1 relative overflow-hidden flex-col justify-between p-10 xl:p-14 bg-cover bg-center"
         style={{ backgroundImage: "url('/assets/images/auth-bg-twilight.jpg')" }}
       >

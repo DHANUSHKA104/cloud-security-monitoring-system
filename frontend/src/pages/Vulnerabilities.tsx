@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { apiClient } from '@/services/api/apiClient';
 import { useAuth } from '@/contexts/AuthContext';
+import { useTheme } from '@/contexts/ThemeContext';
 import { ShieldCheck, Play, CheckCircle2 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -61,7 +62,17 @@ const SEV_COLORS: Record<string, string> = {
 
 export const Vulnerabilities: React.FC = () => {
   const { user } = useAuth();
+  const { theme } = useTheme();
+  const isLight = theme === 'light';
   const canScan = user?.role === 'ADMIN' || user?.role === 'ANALYST';
+
+  const chartTooltipStyle = {
+    backgroundColor: isLight ? '#ffffff' : '#15122b',
+    borderColor: isLight ? '#cbd5e1' : '#4c1d95',
+    color: isLight ? '#0f172a' : '#e2e8f0',
+    borderRadius: '0.5rem',
+    fontSize: '12px',
+  };
 
   const [findings, setFindings] = useState<VulnerabilityFinding[]>([]);
   const [summary, setSummary] = useState<SummaryData>({
@@ -207,7 +218,7 @@ export const Vulnerabilities: React.FC = () => {
                       <Cell key={d.name} fill={SEV_COLORS[d.name] || '#6366f1'} />
                     ))}
                   </Pie>
-                  <Tooltip contentStyle={{ backgroundColor: '#15122b', borderColor: '#4c1d95', color: '#e2e8f0', fontSize: '12px' }} />
+                  <Tooltip contentStyle={chartTooltipStyle} />
                   <Legend wrapperStyle={{ fontSize: '11px' }} />
                 </PieChart>
               </ResponsiveContainer>
@@ -224,10 +235,10 @@ export const Vulnerabilities: React.FC = () => {
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={topAssetsData} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#2e1065" vertical={false} />
-                  <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} />
-                  <YAxis stroke="#94a3b8" fontSize={11} allowDecimals={false} />
-                  <Tooltip contentStyle={{ backgroundColor: '#15122b', borderColor: '#4c1d95', color: '#e2e8f0', fontSize: '12px' }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={isLight ? '#e2e8f0' : '#2e1065'} vertical={false} />
+                  <XAxis dataKey="name" stroke={isLight ? '#475569' : '#94a3b8'} fontSize={11} />
+                  <YAxis stroke={isLight ? '#475569' : '#94a3b8'} fontSize={11} allowDecimals={false} />
+                  <Tooltip contentStyle={chartTooltipStyle} />
                   <Bar dataKey="findings" name="Active CVEs" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
