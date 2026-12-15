@@ -14,6 +14,7 @@ interface TopRiskAsset {
 interface TopRiskUser {
   userId: string;
   fullName: string;
+  email?: string;
   role: string;
   score: number;
   failedLogins24h?: number;
@@ -286,7 +287,7 @@ export const RiskScoring: React.FC = () => {
                   <div>
                     <div className="text-sm font-medium text-slate-100">{u.fullName}</div>
                     <div className="text-[11px] font-mono text-slate-400">
-                      Role: {u.role} · MFA: {u.mfaEnabled ? 'Enabled' : 'Disabled'}
+                      {u.email ? `${u.email} · ` : ''}Role: {u.role} · MFA: {u.mfaEnabled ? 'Enabled' : 'Disabled'}
                     </div>
                   </div>
                   <div className="text-right">
@@ -301,7 +302,7 @@ export const RiskScoring: React.FC = () => {
           {canInspectUsers && selectedUser && (
             <div className="p-3.5 rounded-lg bg-black/30 border border-purple-900/30 space-y-2 text-xs">
               <div className="font-semibold text-violet-200">
-                User Factor Breakdown: {selectedUser.fullName}
+                User Factor Breakdown: {selectedUser.fullName}{selectedUser.email ? ` (${selectedUser.email})` : ''}
               </div>
               <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
                 <div className="p-2 rounded bg-[#15122b]">

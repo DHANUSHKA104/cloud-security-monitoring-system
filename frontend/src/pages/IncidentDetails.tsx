@@ -8,17 +8,19 @@ import { formatDateTime } from '@/utils/formatters/dateFormatter';
 import { ROUTES } from '@/constants/routes.constants';
 import { rawAxiosInstance } from '@/lib/axios';
 import { apiClient } from '@/services/api/apiClient';
+import { useAppStore } from '@/store/useAppStore';
 import { useQueryClient } from '@tanstack/react-query';
 import { FileText, Download, CheckCircle2 } from 'lucide-react';
 
 export const IncidentDetails: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
+  const { addToast } = useAppStore();
   const queryClient = useQueryClient();
   const { data: rawIncident, isLoading } = useIncident(id || '');
   const incident = (rawIncident as any)?.incident || rawIncident;
   const { data: timeline, refetch: refetchTimeline } = useIncidentTimeline(id || '');
-  const [downloading, setDownloading] = useState(false);
+  const [downloadingFormat, setDownloadingFormat] = useState<'pdf' | 'csv' | null>(null);
   const [acknowledging, setAcknowledging] = useState(false);
 
   const handleAcknowledge = async () => {
@@ -32,8 +34,10 @@ export const IncidentDetails: React.FC = () => {
         queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
         refetchTimeline(),
       ]);
-    } catch (e) {
-      console.error('Failed to acknowledge incident:', e);
+      addToast({ type: 'success', message: `Incident ${incident.code} acknowledged` });
+    } catch (e: unknown) {
+      const msg = (e as { message?: string })?.message || 'Failed to acknowledge incident';
+      addToast({ type: 'error', message: msg });
     } finally {
       setAcknowledging(false);
     }
@@ -41,7 +45,7 @@ export const IncidentDetails: React.FC = () => {
 
   const handleDownload = async (format: 'pdf' | 'csv') => {
     if (!incident) return;
-    setDownloading(true);
+    setDownloadingFormat(format);
     try {
       const response = await rawAxiosInstance.get(
         `/api/reports/incident/${incident.id}/${format}`,
@@ -50,6 +54,9 @@ export const IncidentDetails: React.FC = () => {
       const blob = new Blob([response.data], {
         type: format === 'pdf' ? 'application/pdf' : 'text/csv;charset=utf-8',
       });
+      if (blob.size === 0) {
+        throw new Error(`Received empty ${format.toUpperCase()} response`);
+      }
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -59,11 +66,15 @@ export const IncidentDetails: React.FC = () => {
       document.body.appendChild(a);
       a.click();
       a.remove();
-      window.URL.revokeObjectURL(url);
-    } catch (e) {
-      console.error(`Failed to download ${format} report:`, e);
+      setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+    } catch (e: unknown) {
+      const msg =
+        (e as { response?: { data?: { message?: string } }; message?: string })?.response?.data?.message ||
+        (e as { message?: string })?.message ||
+        `Failed to export ${format.toUpperCase()} report`;
+      addToast({ type: 'error', message: msg });
     } finally {
-      setDownloading(false);
+      setDownloadingFormat(null);
     }
   };
 
@@ -180,22 +191,22 @@ export const IncidentDetails: React.FC = () => {
               )}
               <button
                 onClick={() => handleDownload('pdf')}
-                disabled={downloading}
+                disabled={downloadingFormat !== null}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-950/60 hover:bg-purple-900/60 text-purple-300 border border-purple-800/40 text-xs font-semibold transition-colors disabled:opacity-50"
                 title="Export OpenPDF Dossier"
               >
                 <FileText className="w-3.5 h-3.5 text-purple-400" />
-                PDF Dossier
+                {downloadingFormat === 'pdf' ? 'Generating PDF...' : 'PDF Dossier'}
               </button>
 
               <button
                 onClick={() => handleDownload('csv')}
-                disabled={downloading}
+                disabled={downloadingFormat !== null}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-900 hover:bg-gray-800 text-gray-300 border border-gray-800 text-xs font-semibold transition-colors disabled:opacity-50"
                 title="Export CSV"
               >
                 <Download className="w-3.5 h-3.5 text-gray-400" />
-                CSV
+                {downloadingFormat === 'csv' ? 'Exporting CSV...' : 'CSV'}
               </button>
             </>
           )}

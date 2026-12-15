@@ -190,6 +190,13 @@ class DashboardConsistencyIntegrationTest {
 
         assertValueHygiene(overview);
         assertValueHygiene(riskSummary);
+        JsonNode topRiskUsers = riskSummary.get("topRiskUsers");
+        if (topRiskUsers != null && topRiskUsers.isArray()) {
+            for (JsonNode topUser : topRiskUsers) {
+                assertTrue(topUser.hasNonNull("email") && !topUser.get("email").asText().isBlank(),
+                        "Top risk users must include unique email identifier");
+            }
+        }
 
         // Independent SQL cross-checks
         Integer sqlOpen = jdbcTemplate.queryForObject(

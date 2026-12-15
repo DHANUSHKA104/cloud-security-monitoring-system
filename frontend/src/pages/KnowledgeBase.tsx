@@ -110,19 +110,29 @@ export const KnowledgeBase: React.FC = () => {
   const getActiveAlertsForRules = (ruleCodes: string[]) =>
     alerts.filter((a) => ruleCodes.includes(a.ruleCode) && a.status !== 'RESOLVED' && a.status !== 'CLOSED');
 
+  const uniqueActiveCount = alerts.filter(
+    (a) => a.status !== 'RESOLVED' && a.status !== 'CLOSED'
+  ).length;
+
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-purple-900/20 pb-5">
         <div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
             <h1 className="text-2xl font-bold text-white tracking-tight">Curated Threat Reference & Coverage Matrix</h1>
             <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-violet-950/80 text-violet-300 border border-violet-800/40">
               MITRE ATT&amp;CK® Mapped
             </span>
+            <Link
+              to="/alerts"
+              className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-rose-950/80 text-rose-300 border border-rose-800/40 hover:bg-rose-900/80"
+            >
+              {uniqueActiveCount} Unique Active Alert{uniqueActiveCount === 1 ? '' : 's'}
+            </Link>
           </div>
           <p className="text-sm text-slate-400 mt-1">
-            Curated MITRE ATT&amp;CK® technique reference dynamically linked to live database detection rules and active SIEM alerts.
+            Curated MITRE ATT&amp;CK® technique reference dynamically linked to live database detection rules and active SIEM alerts. Multi-stage rules (e.g. T1078, T1548.003) count under each covered technique.
           </p>
         </div>
       </div>

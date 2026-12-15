@@ -307,6 +307,7 @@ public class RiskScoringService {
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("userId", u.getId());
             item.put("fullName", u.getFullName());
+            item.put("email", u.getEmail());
             item.put("role", u.getRole().name());
             item.put("score", score);
             item.put("failedLogins24h", failedLogins);

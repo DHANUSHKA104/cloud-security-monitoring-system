@@ -12,6 +12,22 @@ export const OverviewSection: React.FC<OverviewSectionProps> = ({ summary }) => 
   const mttr = summary?.mttrMinutes;
   const mtta = summary?.mttaMinutes;
 
+  const atRisk = summary?.atRiskCount ?? 0;
+  const breached = summary?.breachedCount ?? 0;
+  const slaCardLabel =
+    breached > 0 && atRisk > 0
+      ? 'SLA Breached / Risk'
+      : breached > 0
+      ? 'SLA Breached'
+      : 'SLA At Risk';
+  const slaCardValue = breached > 0 ? breached + atRisk : atRisk;
+  const slaCardSubtext =
+    breached > 0 && atRisk > 0
+      ? `${breached} breached · ${atRisk} at risk`
+      : breached > 0
+      ? '0 open inside at-risk window'
+      : '0 breached deadline';
+
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
@@ -73,10 +89,10 @@ export const OverviewSection: React.FC<OverviewSectionProps> = ({ summary }) => 
           tone="success"
         />
         <StatsCard
-          label="SLA At Risk"
-          value={summary?.atRiskCount ?? 0}
-          subtext={`${summary?.breachedCount ?? 0} breached deadline`}
-          tone={summary?.breachedCount ? 'danger' : summary?.atRiskCount ? 'warning' : 'default'}
+          label={slaCardLabel}
+          value={slaCardValue}
+          subtext={slaCardSubtext}
+          tone={breached > 0 ? 'danger' : atRisk > 0 ? 'warning' : 'default'}
         />
         <StatsCard
           label="Open Incident Load"

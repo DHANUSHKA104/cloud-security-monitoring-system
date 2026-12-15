@@ -18,6 +18,12 @@ interface Shift {
 const getOperatorName = (shift?: Shift | null): string =>
   shift?.userFullName || shift?.userName || 'Operator';
 
+const formatUtcHm = (iso: string): string => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '--:-- UTC';
+  return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} UTC`;
+};
+
 interface UserSummary {
   id: string;
   fullName: string;
@@ -327,7 +333,7 @@ export const ShiftCalendar: React.FC = () => {
           <h3 className="text-xs font-semibold text-gray-300 uppercase tracking-wider">
             Today&apos;s Coverage Timeline (24h UTC)
           </h3>
-          <span className="text-[11px] text-gray-500">Live operational window</span>
+          <span className="text-[11px] text-gray-500">Bars mapped to UTC (hover for UTC &amp; IST) · Roster below in IST</span>
         </div>
 
         <div className="relative pt-6 pb-2">
@@ -378,7 +384,7 @@ export const ShiftCalendar: React.FC = () => {
                       ? 'bg-emerald-600/90 border border-emerald-400 text-white font-bold ring-1 ring-emerald-400/50'
                       : 'bg-gray-800/80 border border-gray-700 text-gray-400 opacity-60'
                   }`}
-                  title={`${operatorName}${shift.userEmail ? ` (${shift.userEmail})` : ''}: ${formatDateTime(shift.startsAt)} - ${formatDateTime(shift.endsAt)}`}
+                  title={`${operatorName}${shift.userEmail ? ` (${shift.userEmail})` : ''}: ${formatUtcHm(shift.startsAt)} - ${formatUtcHm(shift.endsAt)} | IST: ${formatDateTime(shift.startsAt)} - ${formatDateTime(shift.endsAt)}`}
                 >
                   <span className="truncate">{operatorName}</span>
                   {isCurrent && (
@@ -395,9 +401,9 @@ export const ShiftCalendar: React.FC = () => {
       <div className="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
         <div className="p-3 border-b border-gray-800 bg-gray-950/40 flex items-center justify-between">
           <h3 className="text-xs font-semibold text-gray-300 uppercase tracking-wider">
-            Scheduled Shifts ({shifts.length})
+            All Scheduled Shifts ({shifts.length})
           </h3>
-          <span className="text-[11px] text-gray-500">Max 16h duration · Overlaps prevented</span>
+          <span className="text-[11px] text-gray-500">Historical &amp; upcoming roster · Max 16h duration · Overlaps prevented</span>
         </div>
 
         {loading ? (
@@ -407,13 +413,13 @@ export const ShiftCalendar: React.FC = () => {
             No shifts scheduled. Click &quot;+ Schedule Shift&quot; to assign analysts.
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto max-h-[460px] overflow-y-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-gray-800 bg-gray-950/30 text-gray-400">
                   <th className="py-3 px-4 font-medium">Operator</th>
-                  <th className="py-3 px-4 font-medium">Starts At</th>
-                  <th className="py-3 px-4 font-medium">Ends At</th>
+                  <th className="py-3 px-4 font-medium">Starts At (IST)</th>
+                  <th className="py-3 px-4 font-medium">Ends At (IST)</th>
                   <th className="py-3 px-4 font-medium">Duration</th>
                   <th className="py-3 px-4 font-medium text-right">Actions</th>
                 </tr>
