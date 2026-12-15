@@ -129,7 +129,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             <Button
               variant="secondary"
               size="sm"
-              loading={loading}
+              disabled={loading}
               onClick={onRefresh}
               className="bg-purple-900/40 hover:bg-purple-800/50 text-purple-200 border border-purple-700/50 hover:border-purple-500 transition-all shadow-md shadow-purple-950/30"
             >
@@ -146,7 +146,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                   d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
                 />
               </svg>
-              Refresh Feed
+              {loading ? 'Refreshing...' : 'Refresh Feed'}
             </Button>
           </div>
         </div>

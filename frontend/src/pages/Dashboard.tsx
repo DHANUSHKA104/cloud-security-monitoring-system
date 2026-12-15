@@ -69,6 +69,7 @@ export const Dashboard: React.FC = () => {
     collectSystemMetrics,
     isCollectingMetrics,
     isLoading,
+    lastUpdated,
     refetchAll,
   } = useDashboardData();
   const { theme } = useTheme();
@@ -109,6 +110,7 @@ export const Dashboard: React.FC = () => {
         threatLevel={summary?.threatLevel}
         breachedCount={summary?.breachedCount ?? 0}
         atRiskCount={summary?.atRiskCount ?? 0}
+        lastUpdated={lastUpdated}
         onRefresh={refetchAll}
         loading={isLoading}
       />
