@@ -7,6 +7,7 @@ import { apiClient } from '@/services/api/apiClient';
 import { API_ENDPOINTS } from '@/constants/api.constants';
 import { useAppStore } from '@/store/useAppStore';
 import { useAuthStore } from '@/store/useAuthStore';
+import { OtpVerification } from '../OtpVerification';
 import { User } from '@/types';
 
 interface LoginResponse {
@@ -24,6 +25,8 @@ export const SignupForm: React.FC = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [showMfa, setShowMfa] = useState(false);
+  const [mfaToken, setMfaToken] = useState<string | null>(null);
 
   const navigate = useNavigate();
   const { addToast } = useAppStore();
@@ -80,6 +83,12 @@ export const SignupForm: React.FC = () => {
           password,
         });
 
+        if (loginRes.mfaRequired && loginRes.mfaToken) {
+          setMfaToken(loginRes.mfaToken);
+          sessionStorage.setItem('mfaToken', loginRes.mfaToken);
+          setShowMfa(true);
+          return;
+        }
         if (loginRes.user && loginRes.accessToken) {
           setSession(loginRes.user, loginRes.accessToken, loginRes.expiresIn);
           addToast({
@@ -105,6 +114,23 @@ export const SignupForm: React.FC = () => {
       setLoading(false);
     }
   };
+
+  if (showMfa) {
+    return (
+      <div className="space-y-4">
+        <OtpVerification mfaToken={mfaToken || undefined} />
+        <div className="text-center">
+          <button
+            type="button"
+            onClick={() => setShowMfa(false)}
+            className="text-xs text-sky-400 hover:text-sky-300 transition-colors"
+          >
+            ← Back to Sign Up
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">

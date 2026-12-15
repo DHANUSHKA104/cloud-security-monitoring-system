@@ -5,11 +5,15 @@ if (!rawApiBaseUrl) {
   console.warn('VITE_API_BASE_URL environment variable is not defined, using http://localhost:8080/api');
 }
 
-function resolveSameLoopbackHost(configuredUrl: string): string {
+function resolveApiBaseUrl(configuredUrl: string): string {
   if (typeof window === 'undefined') {
     return configuredUrl;
   }
   const pageHost = window.location.hostname;
+  if (import.meta.env.DEV && (pageHost === '127.0.0.1' || pageHost === 'localhost')) {
+    // Route dev browser API traffic through Vite's same-origin proxy to avoid Windows IPv6 localhost delays and cross-origin cookie issues
+    return '/api';
+  }
   if (pageHost !== '127.0.0.1' && pageHost !== 'localhost') {
     return configuredUrl;
   }
@@ -26,7 +30,7 @@ function resolveSameLoopbackHost(configuredUrl: string): string {
 }
 
 export const ENV = {
-  API_BASE_URL: resolveSameLoopbackHost(rawApiBaseUrl || 'http://localhost:8080/api'),
+  API_BASE_URL: resolveApiBaseUrl(rawApiBaseUrl || 'http://127.0.0.1:8080/api'),
   IS_DEV: import.meta.env.DEV,
   IS_PROD: import.meta.env.PROD,
 } as const;
