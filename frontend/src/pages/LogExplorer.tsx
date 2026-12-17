@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { apiClient } from '@/services/api/apiClient';
+import { useManualRefresh } from '@/hooks/useManualRefresh';
 import { formatDateTime } from '@/utils/formatters/dateFormatter';
 import { RefreshCw, Search, ShieldAlert, Terminal, Eye, X, Copy, Check } from 'lucide-react';
 
@@ -79,6 +80,8 @@ export const LogExplorer: React.FC = () => {
   useEffect(() => {
     fetchEvents();
   }, [fetchEvents]);
+
+  const { refreshing, triggerRefresh } = useManualRefresh(fetchEvents);
 
   // 5-second auto polling (paused when browser tab is hidden)
   useEffect(() => {
@@ -164,11 +167,13 @@ export const LogExplorer: React.FC = () => {
           </button>
 
           <button
-            onClick={() => fetchEvents()}
-            className="p-2 rounded-lg bg-purple-950/50 text-purple-300 border border-purple-800/40 hover:bg-purple-900/40 transition-colors"
+            type="button"
+            onClick={triggerRefresh}
+            disabled={refreshing}
+            className="p-2 rounded-lg bg-purple-950/50 text-purple-300 border border-purple-800/40 hover:bg-purple-900/40 transition-colors disabled:opacity-60"
             title="Refresh Now"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${loading || refreshing ? 'animate-spin' : ''}`} />
           </button>
         </div>
       </div>

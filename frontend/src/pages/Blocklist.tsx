@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { apiClient } from '@/services/api/apiClient';
 import { useAuth } from '@/contexts/AuthContext';
+import { useManualRefresh } from '@/hooks/useManualRefresh';
 import { formatDateTime } from '@/utils/formatters/dateFormatter';
 import { ShieldX, Plus, RefreshCw, Trash2, CheckCircle2, ShieldCheck } from 'lucide-react';
 
@@ -63,6 +64,8 @@ export const Blocklist: React.FC = () => {
     }, 5000);
     return () => clearInterval(interval);
   }, [fetchData]);
+
+  const { refreshing, triggerRefresh } = useManualRefresh(fetchData);
 
   const handleUnblock = async (ip: string) => {
     try {
@@ -156,10 +159,13 @@ export const Blocklist: React.FC = () => {
             </>
           )}
           <button
-            onClick={fetchData}
-            className="p-2 rounded-lg bg-purple-950/50 text-purple-300 border border-purple-800/40 hover:bg-purple-900/40 transition-colors"
+            type="button"
+            onClick={triggerRefresh}
+            disabled={refreshing}
+            title="Refresh Now"
+            className="p-2 rounded-lg bg-purple-950/50 text-purple-300 border border-purple-800/40 hover:bg-purple-900/40 transition-colors disabled:opacity-60"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${loading || refreshing ? 'animate-spin' : ''}`} />
           </button>
         </div>
       </div>

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient } from '@/services/api/apiClient';
 import { useAuth } from '@/contexts/AuthContext';
+import { useManualRefresh } from '@/hooks/useManualRefresh';
 import { formatDateTime } from '@/utils/formatters/dateFormatter';
 import { AlertTriangle, ShieldCheck, CheckCircle2, ArrowRight, RefreshCw, X, Activity, Layers } from 'lucide-react';
 
@@ -70,6 +71,8 @@ export const AlertWorkbench: React.FC = () => {
   useEffect(() => {
     fetchAlerts();
   }, [fetchAlerts]);
+
+  const { refreshing, triggerRefresh } = useManualRefresh(fetchAlerts);
 
   // 5s Auto Poll (pauses when tab is hidden)
   useEffect(() => {
@@ -143,10 +146,13 @@ export const AlertWorkbench: React.FC = () => {
           </button>
 
           <button
-            onClick={fetchAlerts}
-            className="p-2 rounded-lg bg-purple-950/50 text-purple-300 border border-purple-800/40 hover:bg-purple-900/40 transition-colors"
+            type="button"
+            onClick={triggerRefresh}
+            disabled={refreshing}
+            title="Refresh Now"
+            className="p-2 rounded-lg bg-purple-950/50 text-purple-300 border border-purple-800/40 hover:bg-purple-900/40 transition-colors disabled:opacity-60"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${loading || refreshing ? 'animate-spin' : ''}`} />
           </button>
         </div>
       </div>
