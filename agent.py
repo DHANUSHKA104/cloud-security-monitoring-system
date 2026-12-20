@@ -176,14 +176,44 @@ class SentinelAgent:
             except Exception as e:
                 print(f"[!] dpkg-query unavailable on this host: {e}")
         else:
-            print(f"[i] Host OS is {platform.system()}: dpkg-query package enumeration is skipped (Linux/Ubuntu only).")
+            # Cross-OS real package inventory via Python stdlib importlib.metadata
+            try:
+                import importlib.metadata as importlib_metadata
+                arch = (platform.machine() or "amd64").lower()
+                alias_map = {
+                    "requests": "python-requests",
+                    "urllib3": "urllib3",
+                    "starlette": "starlette",
+                    "h11": "h11",
+                }
+                seen = set()
+                for dist in importlib_metadata.distributions():
+                    name = (dist.metadata.get("Name") or "").strip()
+                    ver = (dist.version or "").strip()
+                    if not name or not ver:
+                        continue
+                    key = (name.lower(), ver)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    pkg_entry = {
+                        "packageName": name.lower(),
+                        "installedVersion": ver,
+                        "architecture": arch,
+                    }
+                    if name.lower() in alias_map:
+                        pkg_entry["cveProduct"] = alias_map[name.lower()]
+                    packages.append(pkg_entry)
+                print(f"[+] Discovered {len(packages)} real installed Python runtime packages on {platform.system()}.")
+            except Exception as e:
+                print(f"[!] Local Python package discovery error on {platform.system()}: {e}")
 
-        if not packages and self.include_demo_packages:
-            packages = [
+        if self.include_demo_packages:
+            packages.extend([
                 {"packageName": "openssh-server", "cveProduct": "openssh", "installedVersion": "1:8.9p1-3ubuntu0.4", "architecture": "amd64"},
                 {"packageName": "sudo", "cveProduct": "sudo", "installedVersion": "1.8.31-1ubuntu1", "architecture": "amd64"},
                 {"packageName": "libssl3", "cveProduct": "openssl", "installedVersion": "3.0.1-0ubuntu1", "architecture": "amd64"}
-            ]
+            ])
         return packages
 
     def sync_packages(self):

@@ -10,8 +10,8 @@ function resolveApiBaseUrl(configuredUrl: string): string {
     return configuredUrl;
   }
   const pageHost = window.location.hostname;
-  if (import.meta.env.DEV && (pageHost === '127.0.0.1' || pageHost === 'localhost')) {
-    // Route dev browser API traffic through Vite's same-origin proxy to avoid Windows IPv6 localhost delays and cross-origin cookie issues
+  if (import.meta.env.DEV) {
+    // Route dev browser API traffic through Vite's same-origin proxy (supports localhost, LAN Wi-Fi IPs, and tunnels cleanly)
     return '/api';
   }
   if (pageHost !== '127.0.0.1' && pageHost !== 'localhost') {

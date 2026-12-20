@@ -4,6 +4,7 @@ import com.cloudsec.monitor.auth.dto.LoginRequest;
 import com.cloudsec.monitor.auth.AuthService.LoginResult;
 import com.cloudsec.monitor.common.exception.ApiException;
 import com.cloudsec.monitor.common.exception.ErrorCode;
+import com.cloudsec.monitor.event.EventIngestionService;
 import com.cloudsec.monitor.security.JwtService;
 import com.cloudsec.monitor.user.Role;
 import com.cloudsec.monitor.user.User;
@@ -99,6 +100,25 @@ class AuthServiceTest {
         assertNotNull(sampleUser.getLockedUntil());
         assertTrue(sampleUser.getLockedUntil().isAfter(Instant.now()));
         verify(userRepository).saveAndFlush(sampleUser);
+    }
+
+    @Test
+    void login_FifthFailedAttempt_RecordsBothLoginFailedAndAccountLockedEvents() {
+        EventIngestionService ingestionMock = mock(EventIngestionService.class);
+        AuthService wiredAuth = new AuthService(
+                userRepository, passwordEncoder, jwtService, refreshTokenService,
+                mfaService, ingestionMock, null, null, 15
+        );
+        LoginRequest request = new LoginRequest("admin@cloudsec.local", "WrongPassword");
+        sampleUser.setFailedLoginCount(4);
+
+        when(userRepository.findByEmail("admin@cloudsec.local")).thenReturn(Optional.of(sampleUser));
+        when(passwordEncoder.matches("WrongPassword", "encodedPassword")).thenReturn(false);
+
+        assertThrows(ApiException.class, () -> wiredAuth.login(request));
+
+        verify(ingestionMock).recordInternalEvent(eq("AUTH_LOGIN_FAILED"), eq("MEDIUM"), anyString(), eq("admin@cloudsec.local"), anyString(), contains("\"failedCount\": 5"));
+        verify(ingestionMock).recordInternalEvent(eq("AUTH_ACCOUNT_LOCKED"), eq("HIGH"), anyString(), eq("admin@cloudsec.local"), anyString(), anyString());
     }
 
     @Test

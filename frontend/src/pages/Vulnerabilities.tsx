@@ -42,6 +42,25 @@ interface TopAsset {
   maxCvss: number;
 }
 
+interface PackageCoverageItem {
+  assetId: string;
+  assetName: string;
+  assetCode: string;
+  packageCount: number;
+}
+
+interface ScanRunResult {
+  scannedAssets: number;
+  assetsWithPackages: number;
+  packagesEvaluated: number;
+  cveCatalogCount: number;
+  newFindingsInRun: number;
+  patchedInRun: number;
+  totalActiveFindings: number;
+  totalPatchedFindings: number;
+  scannedAt: string;
+}
+
 interface SummaryData {
   activeVulnerabilities: number;
   distinctVulnerablePackages?: number;
@@ -51,6 +70,11 @@ interface SummaryData {
   low: number;
   patched: number;
   topAssets?: TopAsset[];
+  totalAssets?: number;
+  assetsWithPackages?: number;
+  packagesEvaluated?: number;
+  cveCatalogCount?: number;
+  packageCoverage?: PackageCoverageItem[];
 }
 
 const SEV_COLORS: Record<string, string> = {
@@ -88,6 +112,7 @@ export const Vulnerabilities: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [scanning, setScanning] = useState<boolean>(false);
   const [scanMessage, setScanMessage] = useState<string | null>(null);
+  const [lastScanResult, setLastScanResult] = useState<ScanRunResult | null>(null);
 
   const fetchFindings = useCallback(async () => {
     try {
@@ -110,14 +135,16 @@ export const Vulnerabilities: React.FC = () => {
     setScanning(true);
     setScanMessage(null);
     try {
-      const res = await apiClient.post<any>('/api/vulnerabilities/scan');
-      setScanMessage(`Scan finished! Scanned ${res.scannedAssets || 0} assets across the fleet.`);
+      const res = await apiClient.post<ScanRunResult>('/api/vulnerabilities/scan');
+      setLastScanResult(res);
+      setScanMessage(
+        `Scan complete (${new Date(res.scannedAt).toLocaleTimeString()}): Checked ${res.scannedAssets} assets (${res.assetsWithPackages} with package telemetry, ${res.packagesEvaluated} packages vs ${res.cveCatalogCount} CVEs) — ${res.totalActiveFindings} active, ${res.newFindingsInRun} newly detected, ${res.patchedInRun} patched in this run.`
+      );
       fetchFindings();
-    } catch (e) {
+    } catch {
       setScanMessage('Failed to trigger scan (Admin or Analyst role required).');
     } finally {
       setScanning(false);
-      setTimeout(() => setScanMessage(null), 5000);
     }
   };
 
@@ -171,11 +198,51 @@ export const Vulnerabilities: React.FC = () => {
       </div>
 
       {scanMessage && (
-        <div className="p-3.5 rounded-xl bg-violet-950/60 border border-violet-800/50 text-violet-300 text-sm flex items-center gap-2 animate-fadeIn">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-          {scanMessage}
+        <div className="p-3.5 rounded-xl bg-violet-950/60 border border-violet-800/50 text-violet-200 text-sm flex items-center justify-between gap-3 animate-fadeIn">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>{scanMessage}</span>
+          </div>
+          {lastScanResult && (
+            <span className="text-[11px] font-mono text-emerald-300 shrink-0">
+              Active: {lastScanResult.totalActiveFindings} | Patched: {lastScanResult.totalPatchedFindings}
+            </span>
+          )}
         </div>
       )}
+
+      {/* Package Telemetry Coverage Strip */}
+      <div className="p-3.5 rounded-xl bg-[#0e0c1f] border border-purple-900/25 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-slate-300">
+          <span className="font-semibold text-purple-300 uppercase tracking-wider text-[11px]">
+            Package Telemetry Coverage:
+          </span>
+          <span className="font-mono text-white">
+            {summary.assetsWithPackages ?? 0} / {summary.totalAssets ?? 0} assets reporting
+          </span>
+          <span className="text-slate-500">·</span>
+          <span className="font-mono text-slate-300">
+            {summary.packagesEvaluated ?? 0} packages synced
+          </span>
+          <span className="text-slate-500">·</span>
+          <span className="font-mono text-slate-300">
+            {summary.cveCatalogCount ?? 0} NVD CVE rules
+          </span>
+        </div>
+        {summary.packageCoverage && summary.packageCoverage.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {summary.packageCoverage.map((cov) => (
+              <span
+                key={cov.assetId}
+                className="px-2 py-0.5 rounded bg-[#15122b] border border-purple-800/40 font-mono text-[11px] text-slate-200"
+                title={cov.assetCode}
+              >
+                {cov.assetName}: {cov.packageCount} pkgs
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">

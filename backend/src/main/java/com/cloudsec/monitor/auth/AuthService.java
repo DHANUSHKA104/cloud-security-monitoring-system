@@ -205,6 +205,7 @@ public class AuthService {
             if (newFailedCount >= MAX_FAILED_ATTEMPTS) {
                 user.setLockedUntil(Instant.now().plus(LOCKOUT_MINUTES, ChronoUnit.MINUTES));
                 userRepository.saveAndFlush(user);
+                recordAuthEvent("AUTH_LOGIN_FAILED", "MEDIUM", identifier, "{\"reason\": \"bad_credentials\", \"failedCount\": " + newFailedCount + "}");
                 recordAuthEvent("AUTH_ACCOUNT_LOCKED", "HIGH", identifier, "{\"reason\": \"max_failed_attempts_exceeded\"}");
                 throw new ApiException(ErrorCode.ACCOUNT_LOCKED,
                         "Account locked, try again in " + LOCKOUT_MINUTES + " minutes.");
